@@ -5,7 +5,10 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from .models import LocalClusterConfig, LocalClusterResult
+from fl_space.communication.optical import OpticalTerminal
+from fl_space.communication.rf_channel import LIGHT_SPEED_MPS
+
+from .models import LocalClusterConfig, LocalClusterResult, OpticalLinkConfig
 
 
 def _dbm_to_watts(dbm: float) -> float:
@@ -24,8 +27,9 @@ def _link_budget(config: LocalClusterConfig) -> dict[str, float]:
     distance_m = link.link_distance_km * 1e3
     aperture_gain = link.aperture_efficiency * (math.pi * diameter_m / wavelength_m) ** 2
     free_space_factor = (wavelength_m / (4.0 * math.pi * distance_m)) ** 2
-    loss_factor = 10.0 ** (-link.other_loss_db / 10.0)
-    received_w = link.transmit_power_w * aperture_gain**2 * free_space_factor * loss_factor
+    loss_factor = 10.0 ** (-(link.other_loss_db + link.wdm_loss_db) / 10.0)
+    collection = min(1.0, aperture_gain**2 * free_space_factor)
+    received_w = link.transmit_power_w * collection * loss_factor
     required_w = _dbm_to_watts(link.required_receive_power_dbm_per_channel) * link.channels_per_link
     divergence_urad = wavelength_m / (math.pi * diameter_m / 2.0) * 1e6
     pointing_loss_db = 4.343 * (link.pointing_accuracy_urad / max(divergence_urad, 1e-9)) ** 2
@@ -36,10 +40,56 @@ def _link_budget(config: LocalClusterConfig) -> dict[str, float]:
         "received_power_mw": received_w * 1e3,
         "link_margin_db": margin_db,
         "pointing_loss_db": pointing_loss_db,
-        "budget_factor": budget_factor,
+        "effective_gbps": link.nominal_bandwidth_gbps * budget_factor,
         "divergence_urad": divergence_urad,
         "fresnel_number": diameter_m**2 / (wavelength_m * distance_m),
     }
+
+
+def _astermind_budget(link: OpticalLinkConfig) -> dict[str, Any]:
+    """以同型并行终端计算每波长收光和整条链路的单向净速率。"""
+    terminal = OpticalTerminal(
+        transmit_power_w=link.transmit_power_w,
+        tx_aperture_m=link.aperture_diameter_cm / 100,
+        rx_aperture_m=link.aperture_diameter_cm / 100,
+        beam_waist_m=link.aperture_diameter_cm / 200,
+        wavelength_m=link.wavelength_um * 1e-6,
+        optical_efficiency=link.aperture_efficiency,
+        pointing_error_urad=link.pointing_accuracy_urad,
+        margin_db=link.other_loss_db,
+        wdm_loss_db=link.wdm_loss_db,
+        wavelength_channels=link.channels_per_link,
+    )
+    rate_cap_gbps = link.channels_per_link * link.rate_per_channel_gbps
+    budget = terminal.budget(link.link_distance_km * 1000, rate_cap_gbps)
+    return {
+        "effective_gbps": budget["rate_gbps"] * link.parallel_links,
+        "received_power_mw": budget["received_power_w"] * link.channels_per_link * 1000,
+        "link_margin_db": budget["snr_margin_db"],
+        "pointing_loss_db": budget["pointing_loss_db"],
+        "optical": {
+            "source": "https://arxiv.org/html/2611.35599v1#S4.SS4",
+            "topology_reference": "https://arxiv.org/html/2611.35599v1#S7.SS1.SSS3",
+            "terminal": terminal.to_dict(),
+            "rate_cap_gbps": rate_cap_gbps,
+            **budget,
+        },
+    }
+
+
+def _round_trip_hops(config: LocalClusterConfig) -> int:
+    """以图中首星为聚合点，沿最短路逐星上传和下发，累计双向跳数。"""
+    n = config.num_satellites
+    if config.topology == "mesh":
+        return 2 * (n - 1)
+    if config.topology == "ring":
+        return 2 * (n**2 // 4)
+    # 网格按行填充，首星位于左上角，可沿顶行及所在列走曼哈顿最短路。
+    columns = math.isqrt(n - 1) + 1
+    rows, tail = divmod(n, columns)
+    vertical = columns * rows * (rows - 1) // 2 + tail * rows
+    horizontal = rows * columns * (columns - 1) // 2 + tail * (tail - 1) // 2
+    return 2 * (vertical + horizontal)
 
 
 def _topology_hops(config: LocalClusterConfig) -> float:
@@ -60,39 +110,43 @@ class LocalClusterSimulator:
     def run(self) -> LocalClusterResult:
         config = self.config
         workload = config.workload_profile()
-        budget = _link_budget(config)
+        optical = config.link.budget_model == "astermind"
+        budget = _astermind_budget(config.link) if optical else _link_budget(config)
         nominal_gbps = config.link.nominal_bandwidth_gbps
-        effective_gbps = nominal_gbps * budget["budget_factor"]
+        effective_gbps = budget["effective_gbps"]
         training_s = (
             config.samples_per_satellite
             * config.local_epochs
             * float(workload["flops_per_sample"])
             / (config.compute_gflops * 1e9)
         )
-        model_bits = float(workload["model_size_mb"]) * 1024.0**2 * 8.0
-        aggregation_s = (
-            model_bits
-            * 2.0
-            * max(config.num_satellites - 1, 1)
-            / max(effective_gbps * 1e9, 1e-9)
-            * _topology_hops(config)
-        )
-        round_s = training_s + aggregation_s
-        total_s = round_s * config.rounds
-        samples_per_second = (
-            config.num_satellites
-            * config.samples_per_satellite
-            * config.local_epochs
-            * config.rounds
-        ) / max(total_s, 1e-9)
-        components = self._score_components(
-            config,
-            effective_gbps,
-            nominal_gbps,
-            training_s,
-            aggregation_s,
-            budget["link_margin_db"],
-        )
+        model_bytes = float(workload["model_size_mb"]) * 1024.0**2
+        model_bits = 8 * (math.ceil(model_bytes) if optical else model_bytes)
+        if optical:
+            hops = _round_trip_hops(config)
+            propagation_s = hops * config.link.link_distance_km * 1000 / LIGHT_SPEED_MPS
+        else:
+            hops = 2 * (config.num_satellites - 1) * _topology_hops(config)
+            propagation_s = 0.0
+        serialization_s = aggregation_s = round_s = total_s = None
+        samples_per_second = 0.0
+        components = {}
+        if effective_gbps > 0:
+            serialization_s = hops * model_bits / (effective_gbps * 1e9)
+            aggregation_s = serialization_s + propagation_s
+            round_s = training_s + aggregation_s
+            total_s = round_s * config.rounds
+            samples_per_second = (
+                config.num_satellites * config.samples_per_satellite * config.local_epochs
+            ) / round_s
+            components = self._score_components(
+                config,
+                effective_gbps,
+                nominal_gbps,
+                training_s,
+                aggregation_s,
+                budget["link_margin_db"],
+            )
         score = round(sum(components.values()), 3)
         profile = {
             "num_satellites": config.num_satellites,
@@ -102,6 +156,15 @@ class LocalClusterSimulator:
             "cluster_radius_km": config.cluster_radius_km,
             "altitude_km": config.altitude_km,
             "parallel_links": config.link.parallel_links,
+            "workload": workload,
+            "communication": {
+                "model": config.link.budget_model,
+                "fidelity": "first_order",
+                "model_bits": model_bits,
+                "round_trip_hops": hops,
+                "propagation_per_round_s": propagation_s if effective_gbps > 0 else None,
+                "serialization_per_round_s": serialization_s,
+            },
             "visual": {
                 **config.visual.to_dict(),
                 "telescope_diameter_m": (
@@ -113,30 +176,47 @@ class LocalClusterSimulator:
             "cluster_efficiency_score": score,
         }
         assumptions = [
-            "论文参数用于可重复的概念级链路预算，不代表公开工程规格。",
-            "采用解析式本地训练和环形/网格/全连接通信时延，不启动全局FL训练。",
-            "光链路采用Friis风格估算；5 km案例的近场传播、抖动和捕获过程仍需高保真模型。",
-            "cluster_score是实验排序指标，不是卫星作战或真实业务能力值。",
+            "解析式联邦训练负载，模型大小以 MiB 计，速率使用十进制 Gbit/s。",
+            "固定等长链路，假设持续可见且已捕获。高度与星簇半径仅作场景记录。",
+            "cluster_score 为本平台的实验排序指标。",
         ]
+        if optical:
+            profile["optical"] = budget["optical"]
+            assumptions.extend(
+                [
+                    "按 AsterMind 表 1 和式 (4)–(8) 估计每波长功率、BER 和净速率。短距收光率上限为 1。",
+                    "束腰取发射口径的一半。四星初始参数组合表 1 的终端预算和图 11 的单向速率上限。",
+                    "以首星为聚合点，逐星沿最短路串行传送完整模型，每跳计传播和序列化。并行终端独立供电。",
+                    "链路余量相对最低调制阶数的信噪比门限。计算负载来自 SpaceFL。",
+                ]
+            )
+        else:
+            assumptions.append("Friis 近似和经验平均跳数，收光比例封顶为 1，仅计传输序列化时间。")
+        if effective_gbps == 0:
+            assumptions.append("链路不可用，聚合无法完成，吞吐为零。")
         return LocalClusterResult(
             name=config.name,
             dataset=config.dataset,
             num_satellites=config.num_satellites,
-            effective_bandwidth_gbps=round(effective_gbps, 6),
-            nominal_bandwidth_gbps=round(nominal_gbps, 6),
+            effective_bandwidth_gbps=effective_gbps,
+            nominal_bandwidth_gbps=nominal_gbps,
             received_power_mw=round(budget["received_power_mw"], 9),
             link_margin_db=round(budget["link_margin_db"], 4),
             pointing_loss_db=round(budget["pointing_loss_db"], 4),
-            training_time_per_round_s=round(training_s, 6),
-            aggregation_time_per_round_s=round(aggregation_s, 6),
-            per_round_latency_s=round(round_s, 6),
-            total_time_s=round(total_s, 6),
+            training_time_per_round_s=training_s,
+            aggregation_time_per_round_s=aggregation_s,
+            per_round_latency_s=round_s,
+            total_time_s=total_s,
             samples_per_second=round(samples_per_second, 6),
             cluster_score=score,
             score_components=components,
             profile=profile,
             assumptions=assumptions,
-            config=config.to_dict(),
+            config={
+                **config.to_dict(),
+                "model_size_mb": workload["model_size_mb"],
+                "flops_per_sample": workload["flops_per_sample"],
+            },
         )
 
     @staticmethod

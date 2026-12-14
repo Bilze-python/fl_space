@@ -100,5 +100,6 @@ retune_resync_energy_j、data_and_defense_energy_j、channel_switches。
 提高 SINR、脉冲边界、延迟观测因果性、随机可复现、实际换频成本与期限能量
 上限、宽带干扰无逃逸、无干扰消融及 CLI 输出。
 
-当前自主流仍串行发送，外部合法网络的同频影响可以 cochannel Burst 输入；
-不能声称实现多个自主竞争网络。ALOHA、多波束并发、网页与 FL 接入仍待后续。
+当前自主流串行发送，外部合法网络的同频影响可通过 cochannel Burst 输入。
+TDMA-RR 和 DRR 支持单数据信道的竞争调度。完整交付事件已接入本地
+[交付驱动 FL 实验](DELIVERY_DRIVEN_FL.md)，默认使用固定信道比较合成干扰对聚合的影响。

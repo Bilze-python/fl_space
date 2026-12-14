@@ -1,0 +1,1167 @@
+{
+  "title": "WetLinks",
+  "schema_version": 1,
+  "source": {
+    "authors": [
+      "Dominic Laniewski",
+      "Eric Lanfer",
+      "Bernd Meijerink",
+      "Roland van Rijswijk-Deij",
+      "Nils Aschenbruck"
+    ],
+    "project_url": "https://github.com/sys-uos/WetLinks",
+    "revision": "3ed54f99765cf13100e9f502cc96a05d52c7247f",
+    "paper_url": "https://doi.org/10.23919/TMA62044.2024.10558998",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "adaptation": "Selected two sites for one common four-hour window, retained timestamp_start and five measurements, sorted by timestamp, represented blanks as null and added seconds since window start. Original measurement units are unchanged.",
+    "column_mapping": {
+      "timestamp": "timestamp_start",
+      "download_bps": "download",
+      "upload_bps": "upload",
+      "mean_rtt_ms": "ping_avg",
+      "packet_loss_percent": "ping_packet_loss",
+      "rain_mm": "rain"
+    }
+  },
+  "window": {
+    "start": "2024-02-08 12:00:00",
+    "end_exclusive": "2024-02-08 16:00:00",
+    "timezone": null,
+    "duration_seconds": 14400
+  },
+  "sites": [
+    {
+      "id": "enschede",
+      "name": "Enschede",
+      "source_url": "https://github.com/sys-uos/WetLinks/blob/3ed54f99765cf13100e9f502cc96a05d52c7247f/Preprocessed_Data/analysis_data_Enschede.csv",
+      "source_sha256": "a9bcdf7c1d54f91332b884b1b58aa24b0f746bb9b54d65709d59bb8006fbe816",
+      "samples": [
+        {
+          "timestamp": "2024-02-08 12:01:38",
+          "offset_seconds": 98,
+          "download_bps": 320667333.3333333,
+          "upload_bps": 21481333.33333333,
+          "mean_rtt_ms": 60.498,
+          "packet_loss_percent": 0.4,
+          "rain_mm": 0.0
+        },
+        {
+          "timestamp": "2024-02-08 12:05:09",
+          "offset_seconds": 309,
+          "download_bps": 248611933.3333333,
+          "upload_bps": 12334666.666666666,
+          "mean_rtt_ms": 61.797,
+          "packet_loss_percent": 1.6,
+          "rain_mm": 0.0
+        },
+        {
+          "timestamp": "2024-02-08 12:08:18",
+          "offset_seconds": 498,
+          "download_bps": 335418266.6666667,
+          "upload_bps": 30380866.666666668,
+          "mean_rtt_ms": 52.745,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.0
+        },
+        {
+          "timestamp": "2024-02-08 12:11:48",
+          "offset_seconds": 708,
+          "download_bps": 233872266.66666663,
+          "upload_bps": 12909066.666666666,
+          "mean_rtt_ms": 71.817,
+          "packet_loss_percent": 0.4,
+          "rain_mm": 0.0
+        },
+        {
+          "timestamp": "2024-02-08 12:21:40",
+          "offset_seconds": 1300,
+          "download_bps": 99508400.0,
+          "upload_bps": 14527066.666666666,
+          "mean_rtt_ms": 51.266,
+          "packet_loss_percent": 0.4,
+          "rain_mm": 0.0
+        },
+        {
+          "timestamp": "2024-02-08 12:28:34",
+          "offset_seconds": 1714,
+          "download_bps": 176213800.0,
+          "upload_bps": 6939000.0,
+          "mean_rtt_ms": 68.839,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.6096
+        },
+        {
+          "timestamp": "2024-02-08 12:32:06",
+          "offset_seconds": 1926,
+          "download_bps": 290800200.0,
+          "upload_bps": 33403333.33333333,
+          "mean_rtt_ms": 64.089,
+          "packet_loss_percent": 1.2,
+          "rain_mm": 0.8043333333333332
+        },
+        {
+          "timestamp": "2024-02-08 12:35:15",
+          "offset_seconds": 2115,
+          "download_bps": 184762066.66666663,
+          "upload_bps": 7657733.333333333,
+          "mean_rtt_ms": 59.657,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.8043333333333335
+        },
+        {
+          "timestamp": "2024-02-08 12:38:48",
+          "offset_seconds": 2328,
+          "download_bps": 127574800.0,
+          "upload_bps": null,
+          "mean_rtt_ms": 50.966,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 1.1938
+        },
+        {
+          "timestamp": "2024-02-08 12:45:55",
+          "offset_seconds": 2755,
+          "download_bps": 236341066.66666663,
+          "upload_bps": 14100000.0,
+          "mean_rtt_ms": 60.929,
+          "packet_loss_percent": 0.4,
+          "rain_mm": 1.397
+        },
+        {
+          "timestamp": "2024-02-08 12:49:04",
+          "offset_seconds": 2944,
+          "download_bps": 141382266.66666666,
+          "upload_bps": 6846066.666666667,
+          "mean_rtt_ms": 65.186,
+          "packet_loss_percent": 0.4,
+          "rain_mm": 1.1938
+        },
+        {
+          "timestamp": "2024-02-08 12:52:40",
+          "offset_seconds": 3160,
+          "download_bps": 138724266.66666666,
+          "upload_bps": 13078333.333333334,
+          "mean_rtt_ms": 67.736,
+          "packet_loss_percent": 0.4,
+          "rain_mm": 0.9990666666666667
+        },
+        {
+          "timestamp": "2024-02-08 12:59:35",
+          "offset_seconds": 3575,
+          "download_bps": 109717666.66666669,
+          "upload_bps": 10706600.0,
+          "mean_rtt_ms": 67.716,
+          "packet_loss_percent": 0.4,
+          "rain_mm": 1.1938
+        },
+        {
+          "timestamp": "2024-02-08 13:02:44",
+          "offset_seconds": 3764,
+          "download_bps": 232207200.0,
+          "upload_bps": 15997400.0,
+          "mean_rtt_ms": 71.489,
+          "packet_loss_percent": 0.4,
+          "rain_mm": 0.9990666666666667
+        },
+        {
+          "timestamp": "2024-02-08 13:06:16",
+          "offset_seconds": 3976,
+          "download_bps": 139951666.66666666,
+          "upload_bps": 6702400.0,
+          "mean_rtt_ms": 64.017,
+          "packet_loss_percent": 1.2,
+          "rain_mm": 0.9990666666666667
+        },
+        {
+          "timestamp": "2024-02-08 13:16:44",
+          "offset_seconds": 4604,
+          "download_bps": 126855200.0,
+          "upload_bps": 13143933.333333334,
+          "mean_rtt_ms": 61.682,
+          "packet_loss_percent": 0.8,
+          "rain_mm": 0.9990666666666667
+        },
+        {
+          "timestamp": "2024-02-08 13:23:31",
+          "offset_seconds": 5011,
+          "download_bps": 182615133.3333333,
+          "upload_bps": 7646933.333333333,
+          "mean_rtt_ms": 67.029,
+          "packet_loss_percent": 1.2,
+          "rain_mm": 0.6096
+        },
+        {
+          "timestamp": "2024-02-08 13:26:40",
+          "offset_seconds": 5200,
+          "download_bps": 197287600.0,
+          "upload_bps": 16476200.0,
+          "mean_rtt_ms": 56.753,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.20320000000000002
+        },
+        {
+          "timestamp": "2024-02-08 13:30:14",
+          "offset_seconds": 5414,
+          "download_bps": 191977666.66666663,
+          "upload_bps": 12568533.333333334,
+          "mean_rtt_ms": 58.425,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.6096
+        },
+        {
+          "timestamp": "2024-02-08 13:33:23",
+          "offset_seconds": 5603,
+          "download_bps": 265640933.3333333,
+          "upload_bps": 15708600.0,
+          "mean_rtt_ms": 64.672,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.6096
+        },
+        {
+          "timestamp": "2024-02-08 13:36:53",
+          "offset_seconds": 5813,
+          "download_bps": 122278866.66666669,
+          "upload_bps": 10801666.666666666,
+          "mean_rtt_ms": 59.681,
+          "packet_loss_percent": 1.6,
+          "rain_mm": 0.40640000000000004
+        },
+        {
+          "timestamp": "2024-02-08 13:40:02",
+          "offset_seconds": 6002,
+          "download_bps": 173388400.0,
+          "upload_bps": 11747666.666666666,
+          "mean_rtt_ms": 63.699,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.6096
+        },
+        {
+          "timestamp": "2024-02-08 13:43:34",
+          "offset_seconds": 6214,
+          "download_bps": 173116666.66666666,
+          "upload_bps": 10874933.333333334,
+          "mean_rtt_ms": 51.411,
+          "packet_loss_percent": 0.4,
+          "rain_mm": 0.6096
+        },
+        {
+          "timestamp": "2024-02-08 13:50:19",
+          "offset_seconds": 6619,
+          "download_bps": 111113466.66666669,
+          "upload_bps": null,
+          "mean_rtt_ms": 54.427,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.6096
+        },
+        {
+          "timestamp": "2024-02-08 14:00:24",
+          "offset_seconds": 7224,
+          "download_bps": 206877066.66666663,
+          "upload_bps": 23124000.0,
+          "mean_rtt_ms": 58.831,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.6096
+        },
+        {
+          "timestamp": "2024-02-08 14:04:06",
+          "offset_seconds": 7446,
+          "download_bps": 189936266.66666663,
+          "upload_bps": 13122266.666666666,
+          "mean_rtt_ms": 73.072,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.6096
+        },
+        {
+          "timestamp": "2024-02-08 14:07:39",
+          "offset_seconds": 7659,
+          "download_bps": 180231333.3333333,
+          "upload_bps": null,
+          "mean_rtt_ms": 63.05,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.40640000000000004
+        },
+        {
+          "timestamp": "2024-02-08 14:11:01",
+          "offset_seconds": 7861,
+          "download_bps": 234933266.66666663,
+          "upload_bps": 6987466.666666667,
+          "mean_rtt_ms": 60.156,
+          "packet_loss_percent": 0.8,
+          "rain_mm": 0.0
+        },
+        {
+          "timestamp": "2024-02-08 14:14:32",
+          "offset_seconds": 8072,
+          "download_bps": 154504933.33333334,
+          "upload_bps": 7966733.333333333,
+          "mean_rtt_ms": 56.71,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.6096
+        },
+        {
+          "timestamp": "2024-02-08 14:17:41",
+          "offset_seconds": 8261,
+          "download_bps": 308995733.3333333,
+          "upload_bps": 32869066.666666668,
+          "mean_rtt_ms": 53.53,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.8043333333333335
+        },
+        {
+          "timestamp": "2024-02-08 14:21:11",
+          "offset_seconds": 8471,
+          "download_bps": 287278866.6666667,
+          "upload_bps": 23928533.33333333,
+          "mean_rtt_ms": 49.175,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 1.1938
+        },
+        {
+          "timestamp": "2024-02-08 14:24:19",
+          "offset_seconds": 8659,
+          "download_bps": 168394666.66666666,
+          "upload_bps": 10329733.333333334,
+          "mean_rtt_ms": 51.552,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.8043333333333335
+        },
+        {
+          "timestamp": "2024-02-08 14:27:51",
+          "offset_seconds": 8871,
+          "download_bps": 178960933.33333334,
+          "upload_bps": 6137800.0,
+          "mean_rtt_ms": 57.325,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.6096
+        },
+        {
+          "timestamp": "2024-02-08 14:31:00",
+          "offset_seconds": 9060,
+          "download_bps": 214949466.66666663,
+          "upload_bps": 12103000.0,
+          "mean_rtt_ms": 59.678,
+          "packet_loss_percent": 0.4,
+          "rain_mm": 0.6096
+        },
+        {
+          "timestamp": "2024-02-08 14:34:32",
+          "offset_seconds": 9272,
+          "download_bps": 271460200.0,
+          "upload_bps": 13005800.0,
+          "mean_rtt_ms": 51.269,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.6096
+        },
+        {
+          "timestamp": "2024-02-08 14:37:41",
+          "offset_seconds": 9461,
+          "download_bps": 180849533.3333333,
+          "upload_bps": 1798666.6666666667,
+          "mean_rtt_ms": 58.347,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.40640000000000004
+        },
+        {
+          "timestamp": "2024-02-08 14:41:15",
+          "offset_seconds": 9675,
+          "download_bps": 123846133.33333331,
+          "upload_bps": 20584666.666666668,
+          "mean_rtt_ms": 53.76,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.6096
+        },
+        {
+          "timestamp": "2024-02-08 14:44:24",
+          "offset_seconds": 9864,
+          "download_bps": 133173666.66666669,
+          "upload_bps": 7622933.333333333,
+          "mean_rtt_ms": 63.882,
+          "packet_loss_percent": 0.8,
+          "rain_mm": 0.8043333333333332
+        },
+        {
+          "timestamp": "2024-02-08 14:47:55",
+          "offset_seconds": 10075,
+          "download_bps": 192706400.0,
+          "upload_bps": 8688666.666666666,
+          "mean_rtt_ms": 62.362,
+          "packet_loss_percent": 2.0,
+          "rain_mm": 0.9990666666666667
+        },
+        {
+          "timestamp": "2024-02-08 14:51:09",
+          "offset_seconds": 10269,
+          "download_bps": 179922133.33333334,
+          "upload_bps": 12346933.333333334,
+          "mean_rtt_ms": 59.606,
+          "packet_loss_percent": 0.4,
+          "rain_mm": 0.9990666666666667
+        },
+        {
+          "timestamp": "2024-02-08 14:54:46",
+          "offset_seconds": 10486,
+          "download_bps": 254383533.3333333,
+          "upload_bps": 25011866.666666668,
+          "mean_rtt_ms": 59.49,
+          "packet_loss_percent": 1.2,
+          "rain_mm": 0.9990666666666667
+        },
+        {
+          "timestamp": "2024-02-08 14:57:54",
+          "offset_seconds": 10674,
+          "download_bps": 248395400.0,
+          "upload_bps": 18302600.0,
+          "mean_rtt_ms": 57.541,
+          "packet_loss_percent": 0.8,
+          "rain_mm": 0.6096
+        },
+        {
+          "timestamp": "2024-02-08 15:01:25",
+          "offset_seconds": 10885,
+          "download_bps": 187035333.3333333,
+          "upload_bps": 8230133.333333333,
+          "mean_rtt_ms": 59.426,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.8043333333333332
+        },
+        {
+          "timestamp": "2024-02-08 15:04:35",
+          "offset_seconds": 11075,
+          "download_bps": 206088466.66666663,
+          "upload_bps": null,
+          "mean_rtt_ms": 51.137,
+          "packet_loss_percent": 0.4,
+          "rain_mm": 0.9990666666666667
+        },
+        {
+          "timestamp": "2024-02-08 15:08:07",
+          "offset_seconds": 11287,
+          "download_bps": 219662866.66666663,
+          "upload_bps": 30619533.33333333,
+          "mean_rtt_ms": 60.727,
+          "packet_loss_percent": 0.4,
+          "rain_mm": 1.1938
+        },
+        {
+          "timestamp": "2024-02-08 15:14:48",
+          "offset_seconds": 11688,
+          "download_bps": 164437666.66666666,
+          "upload_bps": 14218866.666666666,
+          "mean_rtt_ms": 54.138,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.20320000000000002
+        },
+        {
+          "timestamp": "2024-02-08 15:17:57",
+          "offset_seconds": 11877,
+          "download_bps": 187023000.0,
+          "upload_bps": 9427733.333333334,
+          "mean_rtt_ms": 66.877,
+          "packet_loss_percent": 1.2,
+          "rain_mm": 0.6096
+        },
+        {
+          "timestamp": "2024-02-08 15:28:13",
+          "offset_seconds": 12493,
+          "download_bps": 151421400.0,
+          "upload_bps": 14347933.333333334,
+          "mean_rtt_ms": 63.063,
+          "packet_loss_percent": 0.8,
+          "rain_mm": 0.6096
+        },
+        {
+          "timestamp": "2024-02-08 15:31:22",
+          "offset_seconds": 12682,
+          "download_bps": 239127400.0,
+          "upload_bps": 21394400.0,
+          "mean_rtt_ms": 62.124,
+          "packet_loss_percent": 5.2,
+          "rain_mm": 0.6096
+        },
+        {
+          "timestamp": "2024-02-08 15:38:33",
+          "offset_seconds": 13113,
+          "download_bps": 88694200.0,
+          "upload_bps": 16374333.333333334,
+          "mean_rtt_ms": 53.495,
+          "packet_loss_percent": 1.2,
+          "rain_mm": 0.6096
+        },
+        {
+          "timestamp": "2024-02-08 15:45:14",
+          "offset_seconds": 13514,
+          "download_bps": 149322000.0,
+          "upload_bps": 14816533.333333334,
+          "mean_rtt_ms": 52.034,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.40640000000000004
+        },
+        {
+          "timestamp": "2024-02-08 15:48:22",
+          "offset_seconds": 13702,
+          "download_bps": 111969400.0,
+          "upload_bps": 12609600.0,
+          "mean_rtt_ms": 67.163,
+          "packet_loss_percent": 1.6,
+          "rain_mm": 0.6096
+        },
+        {
+          "timestamp": "2024-02-08 15:51:56",
+          "offset_seconds": 13916,
+          "download_bps": 90452333.33333331,
+          "upload_bps": 14657533.333333334,
+          "mean_rtt_ms": 58.701,
+          "packet_loss_percent": 0.4,
+          "rain_mm": 1.397
+        },
+        {
+          "timestamp": "2024-02-08 15:55:09",
+          "offset_seconds": 14109,
+          "download_bps": 175502866.66666666,
+          "upload_bps": 14685266.666666666,
+          "mean_rtt_ms": 65.213,
+          "packet_loss_percent": 4.8,
+          "rain_mm": 1.397
+        },
+        {
+          "timestamp": "2024-02-08 15:58:42",
+          "offset_seconds": 14322,
+          "download_bps": 224715400.0,
+          "upload_bps": 14312333.333333334,
+          "mean_rtt_ms": 57.581,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 1.6001999999999998
+        }
+      ]
+    },
+    {
+      "id": "osnabrueck",
+      "name": "Osnabrück",
+      "source_url": "https://github.com/sys-uos/WetLinks/blob/3ed54f99765cf13100e9f502cc96a05d52c7247f/Preprocessed_Data/analysis_data_Osnabr%C3%BCck.csv",
+      "source_sha256": "80528a056c5947e31f1922d5ef9e259d1b8d99a983e355a561868d1060b4a321",
+      "samples": [
+        {
+          "timestamp": "2024-02-08 12:00:01",
+          "offset_seconds": 1,
+          "download_bps": 197130133.3333333,
+          "upload_bps": 7975133.333333333,
+          "mean_rtt_ms": 54.565,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.0
+        },
+        {
+          "timestamp": "2024-02-08 12:03:10",
+          "offset_seconds": 190,
+          "download_bps": 115969933.33333331,
+          "upload_bps": 9987400.0,
+          "mean_rtt_ms": 48.096,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.0
+        },
+        {
+          "timestamp": "2024-02-08 12:05:55",
+          "offset_seconds": 355,
+          "download_bps": 254154800.0,
+          "upload_bps": 21278200.0,
+          "mean_rtt_ms": 55.404,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.0
+        },
+        {
+          "timestamp": "2024-02-08 12:09:00",
+          "offset_seconds": 540,
+          "download_bps": 92403333.33333331,
+          "upload_bps": 12708266.666666666,
+          "mean_rtt_ms": 66.052,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.0
+        },
+        {
+          "timestamp": "2024-02-08 12:11:44",
+          "offset_seconds": 704,
+          "download_bps": 209923733.3333333,
+          "upload_bps": 22033266.666666668,
+          "mean_rtt_ms": 64.709,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.0
+        },
+        {
+          "timestamp": "2024-02-08 12:14:49",
+          "offset_seconds": 889,
+          "download_bps": 261446533.3333333,
+          "upload_bps": 17851600.0,
+          "mean_rtt_ms": 56.278,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.0
+        },
+        {
+          "timestamp": "2024-02-08 12:17:34",
+          "offset_seconds": 1054,
+          "download_bps": 235652466.66666663,
+          "upload_bps": 12868200.0,
+          "mean_rtt_ms": 53.981,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.0
+        },
+        {
+          "timestamp": "2024-02-08 12:20:39",
+          "offset_seconds": 1239,
+          "download_bps": 163655333.33333334,
+          "upload_bps": 21526133.33333333,
+          "mean_rtt_ms": 58.694,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.0
+        },
+        {
+          "timestamp": "2024-02-08 12:23:23",
+          "offset_seconds": 1403,
+          "download_bps": 190628066.66666663,
+          "upload_bps": 16520933.333333334,
+          "mean_rtt_ms": 65.859,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.0
+        },
+        {
+          "timestamp": "2024-02-08 12:26:29",
+          "offset_seconds": 1589,
+          "download_bps": 259143600.0,
+          "upload_bps": 28312666.666666668,
+          "mean_rtt_ms": 69.604,
+          "packet_loss_percent": 0.4,
+          "rain_mm": 0.0
+        },
+        {
+          "timestamp": "2024-02-08 12:29:13",
+          "offset_seconds": 1753,
+          "download_bps": 287266200.0,
+          "upload_bps": 22513000.0,
+          "mean_rtt_ms": 52.36,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.0
+        },
+        {
+          "timestamp": "2024-02-08 12:32:18",
+          "offset_seconds": 1938,
+          "download_bps": 207700200.0,
+          "upload_bps": 10045733.333333334,
+          "mean_rtt_ms": 54.673,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.0
+        },
+        {
+          "timestamp": "2024-02-08 12:35:03",
+          "offset_seconds": 2103,
+          "download_bps": 197949733.3333333,
+          "upload_bps": 17939533.333333332,
+          "mean_rtt_ms": 52.831,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.0
+        },
+        {
+          "timestamp": "2024-02-08 12:38:08",
+          "offset_seconds": 2288,
+          "download_bps": 268726600.0,
+          "upload_bps": 13153066.666666666,
+          "mean_rtt_ms": 53.969,
+          "packet_loss_percent": 0.4,
+          "rain_mm": 0.0
+        },
+        {
+          "timestamp": "2024-02-08 12:40:52",
+          "offset_seconds": 2452,
+          "download_bps": 284111866.6666667,
+          "upload_bps": 21464333.33333333,
+          "mean_rtt_ms": 52.267,
+          "packet_loss_percent": 0.4,
+          "rain_mm": 0.0
+        },
+        {
+          "timestamp": "2024-02-08 12:43:58",
+          "offset_seconds": 2638,
+          "download_bps": 0.0,
+          "upload_bps": 14365857.142857144,
+          "mean_rtt_ms": 48.407,
+          "packet_loss_percent": 0.8,
+          "rain_mm": 0.0
+        },
+        {
+          "timestamp": "2024-02-08 12:46:56",
+          "offset_seconds": 2816,
+          "download_bps": 141468133.33333334,
+          "upload_bps": 5724866.666666667,
+          "mean_rtt_ms": 60.933,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.0
+        },
+        {
+          "timestamp": "2024-02-08 12:52:46",
+          "offset_seconds": 3166,
+          "download_bps": 205662416.66666663,
+          "upload_bps": 17568266.666666668,
+          "mean_rtt_ms": 58.362,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.0
+        },
+        {
+          "timestamp": "2024-02-08 12:56:07",
+          "offset_seconds": 3367,
+          "download_bps": 221881733.3333333,
+          "upload_bps": 10827933.333333334,
+          "mean_rtt_ms": 54.355,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.0
+        },
+        {
+          "timestamp": "2024-02-08 12:58:51",
+          "offset_seconds": 3531,
+          "download_bps": 131963866.66666669,
+          "upload_bps": 17173333.333333332,
+          "mean_rtt_ms": 54.364,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.0
+        },
+        {
+          "timestamp": "2024-02-08 13:07:49",
+          "offset_seconds": 4069,
+          "download_bps": 253931333.3333333,
+          "upload_bps": 21037866.666666668,
+          "mean_rtt_ms": 57.277,
+          "packet_loss_percent": 0.4,
+          "rain_mm": 0.0
+        },
+        {
+          "timestamp": "2024-02-08 13:10:33",
+          "offset_seconds": 4233,
+          "download_bps": 193252666.66666663,
+          "upload_bps": 16783466.666666668,
+          "mean_rtt_ms": 60.621,
+          "packet_loss_percent": 0.8,
+          "rain_mm": 0.0
+        },
+        {
+          "timestamp": "2024-02-08 13:13:38",
+          "offset_seconds": 4418,
+          "download_bps": 176873666.66666666,
+          "upload_bps": 18729600.0,
+          "mean_rtt_ms": 54.314,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.0
+        },
+        {
+          "timestamp": "2024-02-08 13:16:22",
+          "offset_seconds": 4582,
+          "download_bps": 213564733.3333333,
+          "upload_bps": 11403933.333333334,
+          "mean_rtt_ms": 62.78,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.0
+        },
+        {
+          "timestamp": "2024-02-08 13:19:28",
+          "offset_seconds": 4768,
+          "download_bps": 139214733.33333334,
+          "upload_bps": 8014400.0,
+          "mean_rtt_ms": 54.266,
+          "packet_loss_percent": 0.4,
+          "rain_mm": 0.0
+        },
+        {
+          "timestamp": "2024-02-08 13:22:17",
+          "offset_seconds": 4937,
+          "download_bps": 228794066.66666663,
+          "upload_bps": 9106400.0,
+          "mean_rtt_ms": 74.7,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.0
+        },
+        {
+          "timestamp": "2024-02-08 13:25:22",
+          "offset_seconds": 5122,
+          "download_bps": 236623800.0,
+          "upload_bps": 12695200.0,
+          "mean_rtt_ms": 60.776,
+          "packet_loss_percent": 0.4,
+          "rain_mm": 0.0
+        },
+        {
+          "timestamp": "2024-02-08 13:28:10",
+          "offset_seconds": 5290,
+          "download_bps": 116199800.0,
+          "upload_bps": 20520533.33333333,
+          "mean_rtt_ms": 58.257,
+          "packet_loss_percent": 0.4,
+          "rain_mm": 0.40640000000000004
+        },
+        {
+          "timestamp": "2024-02-08 13:31:16",
+          "offset_seconds": 5476,
+          "download_bps": 162783200.0,
+          "upload_bps": 22825800.0,
+          "mean_rtt_ms": 48.221,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.6096
+        },
+        {
+          "timestamp": "2024-02-08 13:34:00",
+          "offset_seconds": 5640,
+          "download_bps": 158700800.0,
+          "upload_bps": 19732866.666666668,
+          "mean_rtt_ms": 159.774,
+          "packet_loss_percent": 2.8,
+          "rain_mm": 0.8043333333333332
+        },
+        {
+          "timestamp": "2024-02-08 13:40:02",
+          "offset_seconds": 6002,
+          "download_bps": 98152266.66666669,
+          "upload_bps": 19091133.33333333,
+          "mean_rtt_ms": 63.018,
+          "packet_loss_percent": 1.2,
+          "rain_mm": 0.6096
+        },
+        {
+          "timestamp": "2024-02-08 13:43:07",
+          "offset_seconds": 6187,
+          "download_bps": 96377733.33333331,
+          "upload_bps": 14391800.0,
+          "mean_rtt_ms": 51.69,
+          "packet_loss_percent": 0.8,
+          "rain_mm": 0.9990666666666667
+        },
+        {
+          "timestamp": "2024-02-08 13:45:52",
+          "offset_seconds": 6352,
+          "download_bps": 110493000.0,
+          "upload_bps": 12357933.333333334,
+          "mean_rtt_ms": 55.737,
+          "packet_loss_percent": 1.2,
+          "rain_mm": 0.6096
+        },
+        {
+          "timestamp": "2024-02-08 13:51:45",
+          "offset_seconds": 6705,
+          "download_bps": 173617866.66666666,
+          "upload_bps": 16994533.333333332,
+          "mean_rtt_ms": 59.288,
+          "packet_loss_percent": 0.8,
+          "rain_mm": 0.9990666666666667
+        },
+        {
+          "timestamp": "2024-02-08 13:54:51",
+          "offset_seconds": 6891,
+          "download_bps": 177034533.33333334,
+          "upload_bps": 12143000.0,
+          "mean_rtt_ms": 66.59,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 1.1938
+        },
+        {
+          "timestamp": "2024-02-08 13:57:35",
+          "offset_seconds": 7055,
+          "download_bps": 125541200.0,
+          "upload_bps": 16228266.666666666,
+          "mean_rtt_ms": 57.229,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.9990666666666667
+        },
+        {
+          "timestamp": "2024-02-08 14:00:41",
+          "offset_seconds": 7241,
+          "download_bps": 119603333.33333331,
+          "upload_bps": 12325333.333333334,
+          "mean_rtt_ms": 69.417,
+          "packet_loss_percent": 0.4,
+          "rain_mm": 1.1938
+        },
+        {
+          "timestamp": "2024-02-08 14:03:29",
+          "offset_seconds": 7409,
+          "download_bps": 94497800.0,
+          "upload_bps": 11071133.333333334,
+          "mean_rtt_ms": 59.699,
+          "packet_loss_percent": 0.4,
+          "rain_mm": 0.8043333333333335
+        },
+        {
+          "timestamp": "2024-02-08 14:06:39",
+          "offset_seconds": 7599,
+          "download_bps": 154789200.0,
+          "upload_bps": 7899333.333333333,
+          "mean_rtt_ms": 52.272,
+          "packet_loss_percent": 0.4,
+          "rain_mm": 0.9990666666666667
+        },
+        {
+          "timestamp": "2024-02-08 14:09:23",
+          "offset_seconds": 7763,
+          "download_bps": 148772466.66666666,
+          "upload_bps": 12037400.0,
+          "mean_rtt_ms": 69.756,
+          "packet_loss_percent": 11.6,
+          "rain_mm": 0.6096
+        },
+        {
+          "timestamp": "2024-02-08 14:12:40",
+          "offset_seconds": 7960,
+          "download_bps": 129624333.33333331,
+          "upload_bps": 10618466.666666666,
+          "mean_rtt_ms": 64.98,
+          "packet_loss_percent": 0.4,
+          "rain_mm": 0.6096
+        },
+        {
+          "timestamp": "2024-02-08 14:15:47",
+          "offset_seconds": 8147,
+          "download_bps": 53036733.333333336,
+          "upload_bps": 12779133.333333334,
+          "mean_rtt_ms": 56.5,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.20320000000000002
+        },
+        {
+          "timestamp": "2024-02-08 14:18:31",
+          "offset_seconds": 8311,
+          "download_bps": 163524666.66666666,
+          "upload_bps": 8074066.666666667,
+          "mean_rtt_ms": 58.991,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.20320000000000002
+        },
+        {
+          "timestamp": "2024-02-08 14:21:36",
+          "offset_seconds": 8496,
+          "download_bps": 121849533.33333331,
+          "upload_bps": 11215000.0,
+          "mean_rtt_ms": 63.119,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.6096
+        },
+        {
+          "timestamp": "2024-02-08 14:24:20",
+          "offset_seconds": 8660,
+          "download_bps": 160882600.0,
+          "upload_bps": 13701600.0,
+          "mean_rtt_ms": 49.548,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.6096
+        },
+        {
+          "timestamp": "2024-02-08 14:27:26",
+          "offset_seconds": 8846,
+          "download_bps": 69288200.0,
+          "upload_bps": 8409933.333333334,
+          "mean_rtt_ms": 61.479,
+          "packet_loss_percent": 0.8,
+          "rain_mm": 0.40640000000000004
+        },
+        {
+          "timestamp": "2024-02-08 14:30:11",
+          "offset_seconds": 9011,
+          "download_bps": 38849333.333333336,
+          "upload_bps": 6283200.0,
+          "mean_rtt_ms": 58.696,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.6096
+        },
+        {
+          "timestamp": "2024-02-08 14:33:16",
+          "offset_seconds": 9196,
+          "download_bps": 153685600.0,
+          "upload_bps": 22312133.33333333,
+          "mean_rtt_ms": 60.351,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.6096
+        },
+        {
+          "timestamp": "2024-02-08 14:39:09",
+          "offset_seconds": 9549,
+          "download_bps": 50763733.333333336,
+          "upload_bps": 3784866.6666666665,
+          "mean_rtt_ms": 48.625,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.40640000000000004
+        },
+        {
+          "timestamp": "2024-02-08 14:41:57",
+          "offset_seconds": 9717,
+          "download_bps": 238289200.0,
+          "upload_bps": null,
+          "mean_rtt_ms": 54.594,
+          "packet_loss_percent": 1.2,
+          "rain_mm": 0.6096
+        },
+        {
+          "timestamp": "2024-02-08 14:45:16",
+          "offset_seconds": 9916,
+          "download_bps": 86607466.66666667,
+          "upload_bps": null,
+          "mean_rtt_ms": 49.449,
+          "packet_loss_percent": 0.8,
+          "rain_mm": 0.6096
+        },
+        {
+          "timestamp": "2024-02-08 14:48:14",
+          "offset_seconds": 10094,
+          "download_bps": 83010933.33333333,
+          "upload_bps": 7466333.333333333,
+          "mean_rtt_ms": 66.419,
+          "packet_loss_percent": 2.0,
+          "rain_mm": 0.6096
+        },
+        {
+          "timestamp": "2024-02-08 14:51:23",
+          "offset_seconds": 10283,
+          "download_bps": 221703250.0,
+          "upload_bps": 18685000.0,
+          "mean_rtt_ms": 50.931,
+          "packet_loss_percent": 0.4,
+          "rain_mm": 0.6096
+        },
+        {
+          "timestamp": "2024-02-08 14:54:21",
+          "offset_seconds": 10461,
+          "download_bps": 206180533.3333333,
+          "upload_bps": 29621266.666666668,
+          "mean_rtt_ms": 54.186,
+          "packet_loss_percent": 0.4,
+          "rain_mm": 0.6096
+        },
+        {
+          "timestamp": "2024-02-08 14:57:26",
+          "offset_seconds": 10646,
+          "download_bps": 159543800.0,
+          "upload_bps": 12828933.333333334,
+          "mean_rtt_ms": 51.08,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.6096
+        },
+        {
+          "timestamp": "2024-02-08 15:00:15",
+          "offset_seconds": 10815,
+          "download_bps": 225518466.66666663,
+          "upload_bps": 25544066.666666668,
+          "mean_rtt_ms": 50.014,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.40640000000000004
+        },
+        {
+          "timestamp": "2024-02-08 15:03:20",
+          "offset_seconds": 11000,
+          "download_bps": 187274800.0,
+          "upload_bps": 24999133.33333333,
+          "mean_rtt_ms": 47.896,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.6096
+        },
+        {
+          "timestamp": "2024-02-08 15:06:05",
+          "offset_seconds": 11165,
+          "download_bps": 195300200.0,
+          "upload_bps": 13751666.666666666,
+          "mean_rtt_ms": 58.384,
+          "packet_loss_percent": 0.8,
+          "rain_mm": 0.6096
+        },
+        {
+          "timestamp": "2024-02-08 15:09:10",
+          "offset_seconds": 11350,
+          "download_bps": 174953933.33333334,
+          "upload_bps": 12957000.0,
+          "mean_rtt_ms": 47.425,
+          "packet_loss_percent": 0.4,
+          "rain_mm": 0.40640000000000004
+        },
+        {
+          "timestamp": "2024-02-08 15:15:07",
+          "offset_seconds": 11707,
+          "download_bps": 59487000.0,
+          "upload_bps": null,
+          "mean_rtt_ms": 49.231,
+          "packet_loss_percent": 0.4,
+          "rain_mm": 0.6096
+        },
+        {
+          "timestamp": "2024-02-08 15:18:05",
+          "offset_seconds": 11885,
+          "download_bps": 29438133.33333333,
+          "upload_bps": 8347533.333333333,
+          "mean_rtt_ms": 55.398,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.40640000000000004
+        },
+        {
+          "timestamp": "2024-02-08 15:24:09",
+          "offset_seconds": 12249,
+          "download_bps": 106280866.66666669,
+          "upload_bps": 10108133.333333334,
+          "mean_rtt_ms": 48.665,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.20320000000000002
+        },
+        {
+          "timestamp": "2024-02-08 15:27:15",
+          "offset_seconds": 12435,
+          "download_bps": 151900466.66666666,
+          "upload_bps": 16926466.666666668,
+          "mean_rtt_ms": 47.906,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.6096
+        },
+        {
+          "timestamp": "2024-02-08 15:29:59",
+          "offset_seconds": 12599,
+          "download_bps": 151935600.0,
+          "upload_bps": 13181066.666666666,
+          "mean_rtt_ms": 51.181,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.6096
+        },
+        {
+          "timestamp": "2024-02-08 15:33:07",
+          "offset_seconds": 12787,
+          "download_bps": 129942266.66666669,
+          "upload_bps": 12221800.0,
+          "mean_rtt_ms": 59.0,
+          "packet_loss_percent": 0.4,
+          "rain_mm": 0.6096
+        },
+        {
+          "timestamp": "2024-02-08 15:42:05",
+          "offset_seconds": 13325,
+          "download_bps": 112026666.66666669,
+          "upload_bps": 18657200.0,
+          "mean_rtt_ms": 50.095,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.0
+        },
+        {
+          "timestamp": "2024-02-08 15:45:11",
+          "offset_seconds": 13511,
+          "download_bps": 159706200.0,
+          "upload_bps": 15782666.666666666,
+          "mean_rtt_ms": 50.073,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.0
+        },
+        {
+          "timestamp": "2024-02-08 15:47:59",
+          "offset_seconds": 13679,
+          "download_bps": 133001666.66666669,
+          "upload_bps": 15688400.0,
+          "mean_rtt_ms": 54.804,
+          "packet_loss_percent": 0.4,
+          "rain_mm": 0.0
+        },
+        {
+          "timestamp": "2024-02-08 15:53:50",
+          "offset_seconds": 14030,
+          "download_bps": 78965533.33333333,
+          "upload_bps": 14543933.333333334,
+          "mean_rtt_ms": 52.17,
+          "packet_loss_percent": 0.0,
+          "rain_mm": 0.0
+        }
+      ]
+    }
+  ]
+}

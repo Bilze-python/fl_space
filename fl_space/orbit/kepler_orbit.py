@@ -257,14 +257,13 @@ class KeplerOrbit:
         M = E - e * math.sin(E)
         return M % (2 * math.pi)
 
-    def position_at_time(self, time_min: float) -> tuple[float, float]:
-        """
-        计算 t 时刻卫星的星下点位置 (纬度, 经度)。
+    def plane_axes_ecef_at_time(
+        self, time_min: float
+    ) -> tuple[tuple[float, float, float], tuple[float, float, float]]:
+        """返回轨道面在地固系中的两个无量纲单位向量。
 
-        算法:
-        1. 计算当前真近点角 ν(t)
-        2. 由真近点角 → 地心纬度: sin(lat) = sin(i)·sin(ω+ν)
-        3. 由 RAAN 和地球自转 → 经度
+        第一个向量沿升交点方向，第二个向量沿纬度幅角增加的方向旋转 90°。
+        采用与轨道传播相同的简化天体自转，历元处惯性系与地固系对齐。
 
         Parameters
         ----------
@@ -273,34 +272,46 @@ class KeplerOrbit:
 
         Returns
         -------
-        (lat_rad, lon_rad) : Tuple[float, float]
-            星下点纬度和经度 (弧度)。
+        tuple[tuple[float, float, float], tuple[float, float, float]]
+            按升交点、正交方向排列的地固系单位向量。
         """
-        # 当前真近点角
-        nu = self.true_anomaly_at_time(time_min)
+        node_longitude_rad = self.elements.raan_rad - self.body.rotation_rate_rad_per_min * time_min
+        cos_node = math.cos(node_longitude_rad)
+        sin_node = math.sin(node_longitude_rad)
+        inclination_rad = self.elements.inclination_rad
+        cos_inclination = math.cos(inclination_rad)
+        return (
+            (cos_node, sin_node, 0.0),
+            (-sin_node * cos_inclination, cos_node * cos_inclination, math.sin(inclination_rad)),
+        )
 
-        # 纬度角参数 u = ω + ν
-        u = self.elements.arg_perigee_rad + nu
+    def _ecef_direction_at_time(self, time_min: float) -> tuple[float, float, float]:
+        """在轨道面的正交基上旋转，连续计算地固系径向单位向量。"""
+        argument_of_latitude = self.elements.arg_perigee_rad + self.true_anomaly_at_time(time_min)
+        along_node = math.cos(argument_of_latitude)
+        along_transverse = math.sin(argument_of_latitude)
+        node_axis, transverse_axis = self.plane_axes_ecef_at_time(time_min)
+        return (
+            along_node * node_axis[0] + along_transverse * transverse_axis[0],
+            along_node * node_axis[1] + along_transverse * transverse_axis[1],
+            along_transverse * transverse_axis[2],
+        )
 
-        # 纬度: sin(δ) = sin(i)·sin(u)
-        sat_lat_rad = math.asin(math.sin(self.elements.inclination_rad) * math.sin(u))
+    def position_at_time(self, time_min: float) -> tuple[float, float]:
+        """计算 t 时刻卫星的地心纬度和地固经度。
 
-        # 经度 (轨道平面内): λ' = Ω + arctan(cos(i)·tan(u))
-        # 处理 tan(u) 的奇点
-        cos_i = math.cos(self.elements.inclination_rad)
-        if abs(math.cos(u)) < 1e-12:
-            lon_in_plane = self.elements.raan_rad + (math.pi / 2) * math.copysign(1, math.sin(u))
-        else:
-            lon_in_plane = self.elements.raan_rad + math.atan2(cos_i * math.sin(u), math.cos(u))
+        Parameters
+        ----------
+        time_min : float
+            从 t=0 起的时间 (分钟)。
 
-        # 减去地球自转
-        rotation_offset = math.radians(time_min * (360.0 / (self.body.rotation_period_hours * 60)))
-        sat_lon_rad = lon_in_plane - rotation_offset
-
-        # 归一化经度
-        sat_lon_rad = math.atan2(math.sin(sat_lon_rad), math.cos(sat_lon_rad))
-
-        return sat_lat_rad, sat_lon_rad
+        Returns
+        -------
+        tuple[float, float]
+            地心纬度和地固经度 (弧度)。
+        """
+        x, y, z = self._ecef_direction_at_time(time_min)
+        return math.atan2(z, math.hypot(x, y)), math.atan2(y, x)
 
     def position_at_time_deg(self, time_min: float) -> tuple[float, float]:
         """
@@ -321,8 +332,7 @@ class KeplerOrbit:
     def ecef_at_time(self, time_min: float) -> tuple[float, float, float]:
         """计算 t 时刻卫星的 ECEF 坐标 (km)。
 
-        基于开普勒轨道的星下点纬度/经度 + 轨道半径转换到 ECEF。
-        用于 ISL 星间链路计算。
+        由轨道面径向向量和瞬时轨道半径直接构造，用于 ISL 星间链路计算。
 
         Parameters
         ----------
@@ -334,13 +344,9 @@ class KeplerOrbit:
         (x_km, y_km, z_km) : Tuple[float, float, float]
             ECEF 坐标 (km)。
         """
-        lat_rad, lon_rad = self.position_at_time(time_min)
-        r = self.radius_at_time_km(time_min)
-        cos_lat = math.cos(lat_rad)
-        x = r * cos_lat * math.cos(lon_rad)
-        y = r * cos_lat * math.sin(lon_rad)
-        z = r * math.sin(lat_rad)
-        return (x, y, z)
+        x, y, z = self._ecef_direction_at_time(time_min)
+        radius_km = self.radius_at_time_km(time_min)
+        return radius_km * x, radius_km * y, radius_km * z
 
     def __repr__(self) -> str:
         return (

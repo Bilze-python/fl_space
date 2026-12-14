@@ -15,9 +15,13 @@ description: 在 SpaceFL 仓库中修改或构建训练、数据集、卫星仿�
 - 公开数据集：`web/public_dataset.py` 负责从 Zenodo 下载、校验 EuroSAT RGB 并按 seed 42 分层划分；网页目录还列出 BigEarthNet、SpaceNet、SatNOGS 的来源和任务边界，后三者尚不能直接作为分类训练集。
 - 用户本机算力：`web/local_compute.py` 为无 PyTorch 的内存中转队列；`web/local_worker.py` 主动出站连接平台，按配对控制权运行固定训练 CLI；`web/assets/local-compute.js` 提供网页配对、队列和摘要下载。使用说明：`docs/LOCAL_COMPUTE.md`，Windows 启动：`start-local-compute.ps1`。
 - 本机连接和课题组口令是独立权限。不得让网页指定任意本机路径或命令；平台和本机都校验 Session，用本地数据集逻辑 ID 映射路径。原始数据、完整输出保留本机，平台只接收元数据和指标。中转记录只在单进程内存中，重启后需重新配对；不可宣称跨重启恢复或已上线。
-- 局部星簇解析实验：`fl_space/local_cluster/`；网页接口在 `web/server.py`，可视化在 `web/assets/app.js`。
+- 局部星簇解析实验：`fl_space/local_cluster/`，网页接口在 `web/server.py`，可视化在 `web/assets/app.js`。默认 81 星 Friis，四星 AsterMind 假设等长且已捕获的光链路。终端预算共用 `fl_space/communication/optical.py`。
 - 轨道、接触与链路：`fl_space/orbit/`、`fl_space/simulator/`、`fl_space/isl/`。
-- 独立 RF 通信层：`fl_space/communication/`，运行 `python -m fl_space.communication` 做固定/动态速率对照；`--scenario contention` 做 TDMA-RR/DRR 分组与 ARQ 对照；`--scenario anti-jamming` 做同频 SINR 与固定/随机/延迟观测换频对照。说明：`docs/DYNAMIC_COMMUNICATION.md`、`docs/PACKET_COMMUNICATION.md`、`docs/ANTI_JAMMING.md`。当前单数据 grant、独立 ACK 信道，尚无 ALOHA、多波束并发或训练器联动。
+- 编队与拓扑设计：实验配置「星座与链路」或轨道视图进入 `/formation`。`fl_space/formation/` 使用圆轨道 Kepler、WGS84 视线和距离阈值。2D 编辑初始相位，3D 使用快照 ECEF 米坐标。整圈检查全星对最小距离，几何模式采样，AsterMind 固定或自适应光预算及 Clockwork 定速模式按双端终端与建链事件积分。六星对照 `/formation#bridge`。论文参数仅用于缩比实验，使用说明见 `docs/FORMATION_TOPOLOGY.md`。
+- 动态图优化：`/formation#optimizer` 和 `POST /api/formation/optimize` 调用 `fl_space/formation/optimizer.py`、`search.py` 与 `flow.py`。固定轨道和设备，优化整圈候选边集，区分穷举和启发式。单源宿最大流是容量上界，单边和单星故障独立检查，仅沿已建链路改路。见 `docs/DYNAMIC_TOPOLOGY_OPTIMIZATION.md`。
+- 独立 RF 通信层：`fl_space/communication/`，运行 `python -m fl_space.communication` 做固定/动态速率对照；`--scenario contention` 做 TDMA-RR/DRR 分组与 ARQ 对照；`--scenario anti-jamming` 做同频 SINR 与固定/随机/延迟观测换频对照。说明：`docs/DYNAMIC_COMMUNICATION.md`、`docs/PACKET_COMMUNICATION.md`、`docs/ANTI_JAMMING.md`。当前单数据 grant、独立 ACK 信道。
+- 交付驱动训练：`python -m fl_space.cli run delivery`。`fl_space/fl/delivery.py` 用完整接收事件驱动同步或缓冲聚合，记录共同模拟时间检查点和逐更新记录。首版下行即时、本地时长配置给定，说明见 `docs/DELIVERY_DRIVEN_FL.md`。
+- 公开链路轨迹回放：首页「公开链路轨迹回放」访问 `/link-replay`，数据来自随服务打包的 `deploy/demo_data/wetlinks-replay.json`。原始采样保留缺测，时间戳沿用源文件口径，用于端到端性能观察。
 - 学习任务与航天任务：`fl_space/study/`、`fl_space/mission/`。
 - 公网 Render 部署：免费演示使用 `render.yaml`、`Dockerfile`；课题组训练使用 `render-training.yaml`、`Dockerfile.training` 和 `web/training_runtime.py`。详见 `docs/RENDER_TRAINING.md`。
 - 公网训练必须同时保留 `SPACEFL_PUBLIC_DEMO=1` 和 `SPACEFL_PUBLIC_TRAINING=1`：访客只读，口令登录成员可上传并训练；其他配置、文件与任意执行接口继续受只读限制。
@@ -43,6 +47,12 @@ description: 在 SpaceFL 仓库中修改或构建训练、数据集、卫星仿�
 .\venv\Scripts\python.exe -m pytest tests/test_web_datasets.py tests/test_local_cluster.py -q
 .\venv\Scripts\python.exe -m pytest tests/test_public_training.py tests/test_web_training.py -q
 .\venv\Scripts\python.exe -m pytest tests/test_local_compute.py -q
+.\venv\Scripts\python.exe -m pytest tests/test_formation_communication.py tests/test_optical.py tests/test_web_formation.py -q
+.\venv\Scripts\python.exe -m fl_space.cli run formation --input web/assets/formation-bridge.json -o output/formation-bridge.json
+.\venv\Scripts\python.exe -m fl_space.cli run formation --input output/formation-bridge.json --verify
+.\venv\Scripts\python.exe -m pytest tests/test_formation_optimizer.py tests/test_formation_optimizer_cli.py tests/test_formation_flow.py -q
+.\venv\Scripts\python.exe -m fl_space.cli run formation --input web/assets/formation-bridge.json --optimize
+.\venv\Scripts\python.exe -m fl_space.cli run formation --input output/formation-optimization.json --verify
 .\venv\Scripts\python.exe -m fl_space.cli run train --rounds 2 --epochs 1 --output output/train.json
 .\venv\Scripts\python.exe -m uvicorn web.server:create_app --factory --host 127.0.0.1 --port 8721
 ```

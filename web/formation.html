@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>星座编队与链路 · SpaceFL</title>
+  <link rel="stylesheet" href="/assets/app.css">
+  <link rel="stylesheet" href="/assets/formation.css">
+  <link rel="stylesheet" href="/assets/formation-3d.css">
+  <script src="/assets/formation-3d.js" defer></script>
+  <script src="/assets/formation-period.js" defer></script>
+  <script src="/assets/formation-optimizer.js" defer></script>
+  <script src="/assets/formation.js" defer></script>
+</head>
+<body class="formation-page">
+  <header class="formation-header">
+    <a href="/#config">← 返回实验配置</a>
+    <span>SPACEFL</span>
+  </header>
+  <main class="formation-main">
+    <div class="formation-intro">
+      <div>
+        <h1>星座编队与链路</h1>
+        <p>拖动卫星调整编队，选择要部署的星间链路，查看当前时刻的连通性。</p>
+      </div>
+      <div class="formation-actions">
+        <button class="button secondary" id="formation-optimizer-jump" disabled>动态图优化 ↓</button>
+        <button class="button secondary" id="formation-reset" disabled>恢复示例</button>
+        <button class="button secondary" id="formation-import" disabled>导入方案</button>
+        <input id="formation-file" type="file" accept=".json,application/json" hidden>
+        <button class="button primary" id="formation-export" disabled>导出方案与结果</button>
+      </div>
+    </div>
+
+    <div class="formation-notice">
+      <p id="formation-status" role="status">正在读取示例编队…</p>
+      <button id="formation-retry" class="formation-text-button" hidden>重试</button>
+      <code id="formation-fingerprint" hidden></code>
+    </div>
+    <noscript><p>请启用 JavaScript 使用编队编辑器。</p></noscript>
+
+    <div class="formation-workspace" id="formation-workspace" hidden>
+      <div class="formation-primary">
+        <section class="formation-card formation-editor" aria-labelledby="formation-editor-title">
+          <div class="formation-card-heading">
+            <div>
+              <h2 id="formation-editor-title">编队视图</h2>
+              <p id="formation-view-guide">横轴为初始轨道相位，纵向分行表示轨道面。</p>
+            </div>
+            <div class="formation-modes" role="group" aria-label="编队视图类型">
+              <button id="formation-view-2d" aria-pressed="true">2D 相位</button>
+              <button id="formation-view-3d" aria-pressed="false">3D 轨道</button>
+            </div>
+          </div>
+          <div class="formation-toolbar">
+            <div class="formation-modes" role="group" aria-label="编辑模式">
+              <button id="mode-move" aria-pressed="true">移动卫星</button>
+              <button id="mode-link" aria-pressed="false">编辑链路</button>
+            </div>
+            <div class="formation-actions" id="formation-axis-actions">
+              <button class="formation-text-button" id="formation-fit">适配相位</button>
+              <button class="formation-text-button" id="formation-full">0–360°</button>
+            </div>
+            <div class="formation-actions" id="formation-camera-actions" hidden>
+              <button class="formation-text-button" id="formation-focus" disabled>聚焦编队</button>
+              <button class="formation-text-button" id="formation-overview" disabled>轨道全景</button>
+            </div>
+            <p id="formation-instruction" aria-live="polite">拖动卫星可调整相位或移入另一轨道面。</p>
+          </div>
+          <div class="formation-board-scroll" id="formation-board-panel">
+            <svg id="formation-board" aria-label="按轨道面和初始相位编辑卫星编队" role="group"></svg>
+          </div>
+          <div id="formation-globe-panel" hidden>
+            <p id="formation-globe-status" role="status">正在加载三维地球…</p>
+            <div id="formation-globe" class="formation-globe" aria-label="三维地球和可编辑轨道"></div>
+          </div>
+          <div class="formation-legend" aria-label="图例">
+            <span><i class="formation-swatch available"></i>可用链路</span>
+            <span><i class="formation-swatch bridge"></i>桥边</span>
+            <span><i class="formation-swatch unavailable"></i>不可用或待校验</span>
+            <span><i class="formation-swatch cut"></i>割点</span>
+            <span><i class="formation-swatch core"></i>最高非零 k-核</span>
+          </div>
+          <div class="formation-snapshot-clock">
+            <label for="formation-time-slider">快照时刻 <output id="formation-time-readout">0 秒</output></label>
+            <input id="formation-time-slider" type="range" min="0" max="14400" step="any" value="0">
+            <button id="formation-next-link" class="formation-text-button" hidden></button>
+          </div>
+        </section>
+
+        <section class="formation-card formation-optimizer" id="formation-optimizer" aria-labelledby="formation-optimizer-title">
+          <div class="formation-card-heading">
+            <div>
+              <h2 id="formation-optimizer-title" tabindex="-1">动态图拓扑优化</h2>
+              <p>固定轨道与通信设备，按整圈可用窗口搜索链路组合。先提高全网连通占比，再按偏好选择方案。</p>
+            </div>
+            <div class="formation-actions">
+              <button class="button primary" id="formation-optimize" type="submit" form="formation-optimizer-form" disabled>搜索拓扑</button>
+              <button class="formation-text-button" id="formation-optimizer-cancel" hidden>停止等待</button>
+            </div>
+          </div>
+          <div class="formation-optimizer-intro" id="formation-optimizer-intro">
+            <p>几何模式缺少速率与终端约束。可为当前编队选择 AsterMind 或 Clockwork，也可换用六星示例。</p>
+            <div class="formation-actions">
+              <button class="formation-text-button" id="formation-optimizer-model">选择通信模型</button>
+              <button class="formation-text-button" id="formation-optimizer-example">载入六星示例并优化</button>
+            </div>
+          </div>
+          <form id="formation-optimizer-form" hidden>
+            <div class="formation-fields formation-optimizer-fields">
+              <label>源星<select id="formation-optimizer-source" required></select></label>
+              <label>宿星<select id="formation-optimizer-target" required></select></label>
+              <label>候选链路
+                <select id="formation-optimizer-scope">
+                  <option value="all">全星对 · 可增删</option>
+                  <option value="configured">已选边 · 只可删</option>
+                </select>
+              </label>
+              <label>部署边数上限<input type="number" id="formation-optimizer-budget" required min="1" max="64" step="1"></label>
+              <label>最低容错时间（%）<input type="number" id="formation-optimizer-redundancy" required min="0" max="100" step="any" value="0"></label>
+              <label>优化偏好
+                <select id="formation-optimizer-objective">
+                  <option value="resilience">单链路容错优先</option>
+                  <option value="throughput">源宿吞吐优先</option>
+                  <option value="economy">节省终端优先</option>
+                </select>
+              </label>
+            </div>
+            <p class="formation-profile-note" id="formation-optimizer-hint"></p>
+          </form>
+          <div class="formation-optimizer-feedback">
+            <p id="formation-optimizer-status" role="status"></p>
+            <div class="formation-actions">
+              <button class="formation-text-button" id="formation-optimizer-restore" hidden>恢复原方案</button>
+              <button class="formation-text-button" id="formation-optimizer-export" hidden>导出优化报告</button>
+            </div>
+          </div>
+          <div id="formation-optimizer-results" hidden>
+            <div class="formation-optimizer-choice" id="formation-optimizer-choice">
+              <label>Pareto 候选方案<select id="formation-optimizer-candidate"></select></label>
+              <button class="button primary" id="formation-optimizer-apply">应用方案并重算</button>
+            </div>
+            <p id="formation-optimizer-changes" class="formation-period-note"></p>
+            <div class="formation-optimizer-overview">
+              <div class="formation-table-scroll">
+                <table class="formation-link-table formation-optimizer-table">
+                  <caption id="formation-optimizer-pair">整圈对照</caption>
+                  <thead><tr><th scope="col">指标</th><th scope="col">原方案</th><th scope="col" id="formation-optimizer-selected">推荐方案</th><th scope="col">变化</th></tr></thead>
+                  <tbody id="formation-optimizer-comparison"></tbody>
+                </table>
+              </div>
+              <figure id="formation-optimizer-preview">
+                <figcaption>部署拓扑 · 不含实时链路状态</figcaption>
+                <div class="formation-optimizer-graphs">
+                  <div><svg id="formation-optimizer-before" viewBox="0 0 192 192" role="img" aria-label="原方案部署拓扑"></svg>原方案</div>
+                  <div><svg id="formation-optimizer-after" viewBox="0 0 192 192" role="img" aria-label="候选部署拓扑"></svg><span id="formation-optimizer-caption"></span></div>
+                </div>
+                <div class="formation-legend">
+                  <span><i class="formation-swatch"></i>保留</span>
+                  <span><i class="formation-swatch available"></i>新增</span>
+                  <span><i class="formation-swatch bridge"></i>移除</span>
+                </div>
+              </figure>
+            </div>
+            <div id="formation-optimizer-timeline">
+              <h3>整圈容错窗口</h3>
+              <div id="formation-optimizer-tracks"></div>
+              <p class="formation-profile-note">从 0 秒到一圈结束。悬停查看起止时刻，短于一个像素的窗口以细线标出。</p>
+            </div>
+            <details class="formation-explanation">
+              <summary>指标与模型假设</summary>
+              <p>在每个时刻，若全网连通且没有桥边，任意一条链路失效后仍连通。N−1 保障占比是这些时段之和除以整圈时长。最差故障连通占比取逐条断开固定链路后的整圈最低值。</p>
+              <p>单星容错要求全网连通且任一卫星失效后其余卫星仍连通。该值只用于诊断，两星场景不适用。可从优化报告查看逐星结果。</p>
+              <p>吞吐上界是所选源宿之间瞬时最大流的时间均值，未计其他业务的竞争。终端占用按两端建链与传输占用时间除以全部终端可用时间计算。桥边累计时长逐边相加，可超过一圈。</p>
+              <p>候选方案在已搜索范围内各有取舍。对照中的绿色数字表示该项改善。应用方案只修改候选链路，保留已有的整圈对照。</p>
+            </details>
+            <div class="formation-subhead">
+              <h3>单链路故障分析</h3>
+              <div class="formation-modes" role="group" aria-label="故障分析方案">
+                <button id="formation-optimizer-fault-original" aria-pressed="false">原方案</button>
+                <button id="formation-optimizer-fault-candidate" aria-pressed="true">推荐方案</button>
+              </div>
+            </div>
+            <p class="formation-profile-note">每次断开一条链路一整圈，沿其余可用边重新路由，终端不重新分配。按故障后全网连通占比从低到高排序。</p>
+            <div class="formation-table-scroll">
+              <table class="formation-link-table formation-failures-table">
+                <thead><tr><th scope="col">断开链路</th><th scope="col">故障前作为桥边（秒）</th><th scope="col">故障后连通</th><th scope="col">故障后吞吐上界（Gb/s）</th></tr></thead>
+                <tbody id="formation-optimizer-failures"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section class="formation-card formation-results" aria-labelledby="formation-results-title">
+          <div class="formation-card-heading">
+            <div>
+              <h2 id="formation-results-title">拓扑分析</h2>
+              <p>图指标按所选时刻的可用星间链路计算。</p>
+            </div>
+            <span id="formation-epoch" class="formation-epoch"></span>
+          </div>
+          <dl class="formation-metrics">
+            <div><dt>可用 / 已配置链路</dt><dd id="metric-links">—</dd></div>
+            <div><dt>连通分量</dt><dd id="metric-components">—</dd></div>
+            <div><dt>最大核数 k</dt><dd id="metric-core">—</dd></div>
+            <div><dt>网络直径（跳）</dt><dd id="metric-diameter">—</dd></div>
+          </dl>
+          <p class="formation-cut-detail"><strong>割点</strong> <span id="formation-cuts">—</span></p>
+          <p class="formation-cut-detail"><strong>桥边</strong> <span id="formation-bridges">—</span></p>
+          <details class="formation-explanation">
+            <summary>指标说明</summary>
+            <p>k-核中每颗卫星至少有 k 个同在该核内的邻居。移除桥边或割点会增加连通分量数。网络直径表示连通网络中最远一对卫星的最短路径跳数。</p>
+          </details>
+          <div class="formation-table-scroll">
+            <table class="formation-link-table">
+              <caption>已配置链路</caption>
+              <thead><tr><th scope="col">端点</th><th scope="col">状态</th><th scope="col">距离（km）</th><th scope="col">传播（ms）</th><th scope="col" id="formation-symbol-column" hidden>符号率（GBaud）</th><th scope="col" id="formation-rate-column" hidden>速率（Gb/s）</th><th scope="col" id="formation-transfer-column" hidden>传输（ms）</th><th scope="col">操作</th></tr></thead>
+              <tbody id="formation-links"></tbody>
+            </table>
+          </div>
+          <p class="formation-period-note" id="formation-transfer-note" hidden></p>
+        </section>
+        <section class="formation-card formation-period" aria-labelledby="formation-period-title">
+          <div class="formation-card-heading">
+            <div><h2 id="formation-period-title">整圈轨道分析</h2><p>从模拟起点比较网络连通性和所有卫星对的最近距离。</p></div>
+            <button class="button secondary" id="formation-run-period">分析一圈</button>
+          </div>
+          <div class="formation-period-controls">
+            <label>近接筛查阈值（km）<input id="formation-separation" type="number" min="0" max="20000" step="any" value="1" required></label>
+            <button class="formation-text-button" id="formation-pin-period" disabled>设为对照</button>
+          </div>
+          <p class="formation-period-status" id="formation-period-status" role="status"></p>
+          <div id="formation-period-results" hidden>
+            <div class="formation-table-scroll">
+              <table class="formation-link-table">
+                <caption>编队方案对照</caption>
+                <thead><tr><th scope="col">方案</th><th scope="col">连通占比</th><th scope="col" id="formation-geometric-column" hidden>几何连通</th><th scope="col" id="formation-capacity-column" hidden>单向容量（GB）</th><th scope="col">最低最大核数</th><th scope="col">最多分量</th><th scope="col">最近距离（km）</th></tr></thead>
+                <tbody id="formation-period-summary"></tbody>
+              </table>
+            </div>
+            <p class="formation-period-note" id="formation-period-diff" hidden></p>
+            <svg id="formation-period-chart" viewBox="0 0 640 26" role="img" aria-label="整圈网络连通状态时间线"></svg>
+            <p class="formation-period-note" id="formation-period-sampling"></p>
+            <label class="formation-intervals" id="formation-interval-controls" hidden>
+              跳转到区间中点<select id="formation-interval"></select>
+            </label>
+            <p class="formation-period-note" id="formation-period-network" hidden></p>
+            <p class="formation-cut-detail" id="formation-period-closest"></p>
+            <button class="formation-text-button" id="formation-goto-closest">查看最近时刻</button>
+            <details class="formation-explanation">
+              <summary>查看各链路的时长与容量</summary>
+              <div class="formation-table-scroll">
+                <table class="formation-link-table">
+                  <thead><tr><th scope="col">链路</th><th scope="col" id="formation-visible-column" hidden>几何可用（秒）</th><th scope="col" id="formation-acquiring-column" hidden>建链（秒）</th><th scope="col">可用（秒）</th><th scope="col">作为桥边（秒）</th><th scope="col" id="formation-volume-column" hidden>单向容量（GB）</th></tr></thead>
+                  <tbody id="formation-period-links"></tbody>
+                </table>
+              </div>
+            </details>
+            <details class="formation-explanation" id="formation-period-near" hidden>
+              <summary>查看达到近接筛查条件的星对</summary>
+              <div class="formation-table-scroll">
+                <table class="formation-link-table">
+                  <thead><tr><th scope="col">星对</th><th scope="col">最近距离（km）</th><th scope="col">时刻（秒）</th></tr></thead>
+                  <tbody id="formation-period-pairs"></tbody>
+                </table>
+              </div>
+            </details>
+          </div>
+        </section>
+      </div>
+
+      <aside class="formation-sidebar" aria-label="编队参数">
+        <section class="formation-card" aria-labelledby="formation-network-title">
+          <div class="formation-card-heading">
+            <h2 id="formation-network-title">通信模型</h2>
+            <a id="formation-source" target="_blank" rel="noopener noreferrer" hidden>论文参数 ↗</a>
+          </div>
+          <div class="formation-fields">
+            <label class="formation-field-wide">链路模型
+              <select id="formation-profile" disabled><option value="geometry">几何可见性</option></select>
+            </label>
+          </div>
+          <p class="formation-profile-note" id="formation-profile-note"></p>
+          <div id="formation-communication" hidden>
+            <div class="formation-fields">
+              <label>每星终端数<input type="number" data-parameter="terminals_per_satellite" min="1" max="31" step="1" required></label>
+              <label>速率上限（Gb/s）<input type="number" data-parameter="rate_cap_gbps" min="0.001" max="1000" step="any" required></label>
+              <label>建链时间（秒）<input type="number" data-parameter="acquisition_s" min="0" max="120" step="any" required></label>
+              <label>单次数据量（MB）<input type="number" data-parameter="payload_mb" min="0.001" max="10000" step="any" required></label>
+              <label id="formation-pointing">指向误差（μrad）<input type="number" data-parameter="pointing_error_urad" min="0" max="100" step="any" required></label>
+              <label id="formation-symbol-mode">符号率（GBaud）
+                <select data-parameter="symbol_rate_mode">
+                  <option value="fixed">固定 60</option>
+                  <option value="adaptive">自适应 20–60</option>
+                </select>
+              </label>
+            </div>
+            <div class="formation-settings-footer">
+              <button class="formation-text-button" id="formation-example">载入配套编队</button>
+              <button class="formation-text-button" id="formation-restore-parameters">恢复参数</button>
+            </div>
+            <details class="formation-explanation">
+              <summary>参数来源与假设</summary>
+              <p id="formation-model-assumptions"></p>
+              <p>从 0 秒开始建链。保留仍可用的终端，空闲终端优先选择较近的卫星。导出文件会记录论文出处和改动的参数。</p>
+            </details>
+          </div>
+          <button class="formation-text-button" id="formation-reload-profiles" hidden>重试加载论文参数</button>
+          <div class="formation-subhead">
+            <h3>六星终端争用</h3>
+            <button class="formation-text-button" id="formation-bridge-example">载入对照实验</button>
+          </div>
+          <p class="formation-profile-note">每星只有两个终端。比较保留与移除 S1–S2 后，跨组链路 S2–S4 能否建成。</p>
+        </section>
+        <section class="formation-card" aria-labelledby="formation-sat-title">
+          <div class="formation-card-heading">
+            <h2 id="formation-sat-title">卫星设置</h2>
+            <button class="formation-text-button" id="formation-add-sat">添加卫星</button>
+          </div>
+          <div class="formation-fields">
+            <label class="formation-field-wide">当前卫星<select id="formation-satellite"></select></label>
+            <label>轨道面<select id="formation-satellite-plane"></select></label>
+            <label>初始相位（°）<input type="number" id="formation-satellite-phase" min="0" max="359.999999" step="any"></label>
+          </div>
+          <div class="formation-settings-footer">
+            <span id="formation-node-core">核数 —</span>
+            <button class="formation-text-button danger" id="formation-remove-sat">移除卫星</button>
+          </div>
+          <details class="formation-explanation formation-edge-editor">
+            <summary>按端点添加或移除链路</summary>
+            <div class="formation-fields">
+              <label>端点 A<select id="formation-edge-a"></select></label>
+              <label>端点 B<select id="formation-edge-b"></select></label>
+            </div>
+            <button class="button secondary small" id="formation-edge-toggle">添加链路</button>
+          </details>
+        </section>
+
+        <section class="formation-card" aria-labelledby="formation-orbit-title">
+          <div class="formation-card-heading"><h2 id="formation-orbit-title">轨道与链路条件</h2></div>
+          <div class="formation-fields">
+            <label>轨道高度（km）<input type="number" id="formation-altitude" min="100" max="2000" step="any"></label>
+            <label>统一轨道倾角（°）<input type="number" id="formation-inclination" min="0" max="180" step="any"></label>
+            <label>链路距离上限（km）<input type="number" id="formation-range" min="1" max="20000" step="any"></label>
+            <label>仿真时刻（秒）<input type="number" id="formation-time" min="0" max="14400" step="any"></label>
+          </div>
+          <div class="formation-subhead"><h3>各轨道面</h3><button class="formation-text-button" id="formation-add-plane">添加轨道面</button></div>
+          <div id="formation-planes" class="formation-planes"></div>
+        </section>
+        <p class="formation-assumptions">采用圆形 Kepler 二体轨道与 WGS84 地球遮挡。论文预设在当前编队上计算星间链路，配套编队会替换当前卫星和连线。编队方案独立于训练配置。</p>
+      </aside>
+    </div>
+  </main>
+</body>
+</html>

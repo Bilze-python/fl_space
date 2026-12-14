@@ -16,6 +16,7 @@ from .models import (
     RFConfig,
     TransferResult,
 )
+from .optical import OpticalTerminal
 from .packet_network import FlowMessage, PacketNetwork, PacketNetworkConfig, PacketNetworkResult
 from .rf_channel import evaluate_link
 from .scheduling import PacketScheduler
@@ -30,6 +31,7 @@ __all__ = [
     "InterferenceEnvironment",
     "LinkState",
     "Message",
+    "OpticalTerminal",
     "PacketNetwork",
     "PacketNetworkConfig",
     "PacketNetworkResult",

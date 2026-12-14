@@ -10,6 +10,7 @@ from .models import GeometrySample, finite
 PositionProvider = Callable[[float], Sequence[float]]
 WGS84_A_M = 6378137.0
 WGS84_B_M = 6356752.3142
+LOS_SURFACE_THRESHOLD = 1 - 1e-12
 
 
 def orbit_position_provider(orbit) -> PositionProvider:
@@ -41,7 +42,7 @@ def line_of_sight(tx_m: Sequence[float], rx_m: Sequence[float]) -> bool:
         0.0, min(1.0, -sum(left * right for left, right in zip(normalized, delta)) / length_sq)
     )
     closest_sq = sum((left + fraction * right) ** 2 for left, right in zip(normalized, delta))
-    return closest_sq >= 1 - 1e-12
+    return closest_sq >= LOS_SURFACE_THRESHOLD
 
 
 def sample_geometry(

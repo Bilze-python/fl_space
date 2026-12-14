@@ -914,6 +914,196 @@ def cmd_run_train(args: argparse.Namespace) -> int:
     return 0
 
 
+def _same_formation_value(saved: Any, computed: Any) -> bool:
+    """允许浏览器把 1.0 写成 1，拒绝把布尔状态替换为 0 或 1。"""
+    if isinstance(computed, bool) or isinstance(saved, bool):
+        return saved is computed
+    if isinstance(computed, dict):
+        return (
+            isinstance(saved, dict)
+            and saved.keys() == computed.keys()
+            and all(_same_formation_value(saved[key], value) for key, value in computed.items())
+        )
+    if isinstance(computed, list):
+        return (
+            isinstance(saved, list)
+            and len(saved) == len(computed)
+            and all(_same_formation_value(left, right) for left, right in zip(saved, computed))
+        )
+    return saved == computed
+
+
+def _print_optimization_summary(report: dict[str, Any]) -> None:
+    """区分穷举结果与有限搜索结果，标明指标单位和故障范围。"""
+    search = report["search"]
+    if search.get("method") == "infeasibility_bound":
+        print(f"约束判定无解。{search['reason']}")
+        return
+    mode = "穷举搜索" if search["exact"] else "有限搜索，未证明全局最优"
+    print(
+        f"{mode}。评估 {search['evaluated']} 组方案，找到 {search['pareto_count']} 组非支配目标值。"
+    )
+    best = report["recommendation"]
+    if best is None:
+        print(search.get("reason") or "本次搜索未找到满足约束的方案。")
+    else:
+        metrics = best["metrics"]
+        settings = report["settings"]
+        print(
+            f"推荐部署 {len(best['links'])} 条链路，整圈连通 {metrics['connected_fraction']:.3%}，"
+            f"任一单链路故障后仍连通 {metrics['redundant_fraction']:.3%}，"
+            f"终端占用 {metrics['terminal_fraction']:.3%}。"
+        )
+        if metrics.get("node_redundant_fraction") is not None:
+            print(f"任一单星掉线前后均连通的时间占比 {metrics['node_redundant_fraction']:.3%}。")
+        print(
+            f"S{settings['source']} 至 S{settings['target']} 的整圈平均吞吐上界 "
+            f"{metrics['throughput_gbps']:.6g} Gb/s。"
+        )
+        original = {tuple(edge) for edge in report["baseline"]["links"]}
+        selected = {tuple(edge) for edge in best["links"]}
+        for action, links in (("新增", selected - original), ("移除", original - selected)):
+            if links:
+                edges = "、".join(f"S{a}–S{b}" for a, b in sorted(links)[:8])
+                suffix = f"等 {len(links)} 条" if len(links) > 8 else ""
+                print(f"{action}链路 {edges}{suffix}")
+
+
+def cmd_run_formation(args: argparse.Namespace) -> int:
+    """从预设、裸方案或网页导出报告重算编队快照、整圈分析或拓扑优化。"""
+    from dataclasses import replace
+    from pathlib import Path
+    from tempfile import NamedTemporaryFile
+
+    from fl_space.formation import (
+        FormationPlan,
+        analyze_formation,
+        analyze_formation_period,
+        example_plan,
+        optimize_formation,
+    )
+
+    try:
+        saved = {}
+        if args.input:
+            saved = json.loads(Path(args.input).read_text(encoding="utf-8-sig"))
+            if not isinstance(saved, dict):
+                raise ValueError("需要编队方案或导出报告")
+            plan = FormationPlan.from_dict(saved.get("plan", saved))
+        else:
+            plan = example_plan(args.profile)
+        optimize = args.optimize or "optimization_version" in saved
+        keys = ("source", "target", "candidate_scope", "max_links", "min_redundancy", "objective")
+        overrides = {
+            key: value for key, value in vars(args).items() if key in keys and value is not None
+        }
+        if args.verify:
+            if not args.input or "reproducibility" not in saved:
+                raise ValueError("--verify 需要带有复算信息的导出报告，请用 --input 指定")
+            if overrides or (optimize and "optimization_version" not in saved):
+                raise ValueError("--verify 使用存档中的原始配置，不能修改分析模式或优化参数")
+        elif overrides and not optimize:
+            raise ValueError("请使用 --optimize 启用拓扑优化参数")
+        default_name = "output/formation-optimization.json" if optimize else "output/formation.json"
+        output = Path(args.output or default_name)
+        if not args.verify and args.input and output.resolve() == Path(args.input).resolve():
+            raise ValueError("请为输出指定不同于输入文件的路径")
+        if optimize:
+            settings = saved.get("settings", {})
+            if not isinstance(settings, dict):
+                raise ValueError("拓扑优化配置无效")
+            result = optimize_formation(plan, {**settings, **overrides})
+        else:
+            result = analyze_formation(plan)
+            period = saved.get("period", {})
+            if not isinstance(period, dict):
+                raise ValueError("整圈分析配置无效")
+            period_plan = replace(plan, time_s=period.get("start_s", 0))
+            result["period"] = analyze_formation_period(
+                period_plan, minimum_separation_km=period.get("minimum_separation_km", 1)
+            )
+            if "comparison_baseline" in saved:
+                baseline = saved["comparison_baseline"]
+                if not isinstance(baseline, dict):
+                    raise ValueError("对照方案无效")
+                result["comparison_baseline"] = analyze_formation_period(
+                    FormationPlan.from_dict(baseline.get("plan")),
+                    minimum_separation_km=baseline.get("minimum_separation_km", 1),
+                )
+        encoded = json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False)
+        if args.verify:
+            recomputed = json.loads(encoded)
+            if not optimize and "period" not in saved:
+                recomputed.pop("period")
+            if not _same_formation_value(saved, recomputed):
+                raise ValueError("复算结果与存档不同，请核对参数、模型版本与运行环境")
+            if optimize:
+                print("复算通过，拓扑优化报告与存档一致")
+            else:
+                print("复算通过，存档中的快照与已有整圈结果一致")
+            return 0
+        output.parent.mkdir(parents=True, exist_ok=True)
+        temporary = None
+        try:
+            with NamedTemporaryFile(
+                dir=output.parent, delete=False, mode="w", encoding="utf-8"
+            ) as temp:
+                temporary = Path(temp.name)
+                temp.write(encoded + "\n")
+            temporary.replace(output)
+        finally:
+            if temporary:
+                temporary.unlink(missing_ok=True)
+        if optimize:
+            _print_optimization_summary(result)
+            print(f"优化报告已写入 {output}")
+            print(f"优化配置 SHA-256 {result['reproducibility']['config_sha256']}")
+        else:
+            print(
+                f"可用链路 {result['graph']['active_links']}/{len(plan.links)}，结果已写入 {output}"
+            )
+            print(f"整圈配置 SHA-256 {result['period']['reproducibility']['config_sha256']}")
+        return 0
+    except (ValueError, OSError, RecursionError) as exc:
+        print(f"编队分析失败，{exc}", file=sys.stderr)
+        return 1
+
+
+def cmd_run_delivery(args: argparse.Namespace) -> int:
+    """运行真实本地训练与分组交付对照。"""
+    from pathlib import Path
+
+    import torch
+
+    from fl_space.fl.delivery_demo import run_delivery_demo
+
+    torch.set_num_threads(1)
+    result = run_delivery_demo(
+        data_dir=Path(args.data_dir),
+        rounds=args.rounds,
+        round_s=args.round_seconds,
+        seed=args.seed,
+        buffer_size=args.buffer_size,
+        download=args.download,
+        modes=("sync", "buffered") if args.mode == "both" else (args.mode,),
+        scenarios=("clear", "interference") if args.scenario == "both" else (args.scenario,),
+    )
+    output = Path(args.output)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(
+        json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False), encoding="utf-8"
+    )
+    for name, run in result["runs"].items():
+        summary = run["summary"]
+        print(
+            f"{name}  送达 {summary['delivered']}/{summary['trained']}  "
+            f"纳入更新 {summary['aggregated_updates']}  聚合 {summary['aggregations']} 次  "
+            f"准确率 {summary['final_accuracy']:.2%}"
+        )
+    print(f"结果已写入 {output.resolve()}")
+    return 0
+
+
 def cmd_run_experiment(args: argparse.Namespace) -> int:
     """运行 SpaceFL 完整太空实验。"""
     if not _check_torch():
@@ -1438,6 +1628,8 @@ SpaceFL — 太空联邦学习命令行工具
 ├─────────────────────────────────────────────────────────────────┤
   fls run simulate               运行轨道接触模拟
   fls run train                  运行 FL 训练实验
+  fls run delivery               运行交付驱动的 FL 对照实验
+  fls run formation              分析编队、优化时变拓扑或复核导出报告
   fls run experiment             运行 SpaceFL 完整太空实验
   fls run fedleo                 运行 FedLEO 去中心化卸载实验
   fls run validate-algorithms    验证 FedAvg/FedProx/FedBuff
@@ -1551,7 +1743,7 @@ $fls_commands = @(
     "sim-hours", "timeslot-min", "altitude", "inclination",
     "config", "clear",
     # run 子命令
-    "simulate", "train", "experiment", "fedleo", "validate-algorithms", "quick-test",
+    "simulate", "train", "delivery", "formation", "experiment", "fedleo", "validate-algorithms", "quick-test",
     "list", "export", "serve"
 )
 
@@ -1789,6 +1981,46 @@ def build_parser() -> argparse.ArgumentParser:
     p_tr.add_argument("--no-session", action="store_true", help="忽略session使用默认值")
     p_tr.set_defaults(func=cmd_run_train)
 
+    p_delivery = run_sub.add_parser("delivery", help="分组交付驱动的 FL 实验")
+    p_delivery.add_argument("--rounds", type=int, default=3, help="每种策略的训练批次数")
+    p_delivery.add_argument(
+        "--round-seconds", type=float, default=6, help="批次时长与交付期限（模拟秒）"
+    )
+    p_delivery.add_argument("--mode", choices=("both", "sync", "buffered"), default="both")
+    p_delivery.add_argument("--scenario", choices=("both", "clear", "interference"), default="both")
+    p_delivery.add_argument("--buffer-size", type=int, default=2)
+    p_delivery.add_argument("--seed", type=int, default=42)
+    p_delivery.add_argument("--data-dir", default="data", help="MNIST 缓存目录")
+    p_delivery.add_argument("--download", action="store_true", help="缺少 MNIST 时允许下载")
+    p_delivery.add_argument("--output", "-o", default="output/delivery-fl.json")
+    p_delivery.set_defaults(func=cmd_run_delivery)
+
+    p_formation = run_sub.add_parser("formation", help="编队链路实验与时变拓扑优化")
+    scenario = p_formation.add_mutually_exclusive_group(required=True)
+    scenario.add_argument("--profile", choices=("astermind", "clockwork"), help="论文参数示例")
+    scenario.add_argument("--input", help="编队方案或网页导出的 JSON 文件")
+    p_formation.add_argument("--verify", action="store_true", help="按原配置核对存档，不写入文件")
+    p_formation.add_argument("--output", "-o", help="指定输出报告的 JSON 路径")
+    optimization = p_formation.add_argument_group("时变拓扑优化")
+    optimization.add_argument(
+        "--optimize", action="store_true", help="搜索整圈链路部署，已有优化报告自动启用"
+    )
+    optimization.add_argument("--source", type=int, help="吞吐量源卫星编号")
+    optimization.add_argument("--target", type=int, help="吞吐量目标卫星编号")
+    optimization.add_argument(
+        "--candidate-scope", choices=("all", "configured"), help="所有星对或仅已配置链路"
+    )
+    optimization.add_argument("--max-links", type=int, help="最多允许部署的链路条数")
+    optimization.add_argument(
+        "--min-redundancy", type=float, help="任意单链路故障后仍连通的最低时间占比（0–1）"
+    )
+    optimization.add_argument(
+        "--objective",
+        choices=("resilience", "throughput", "economy"),
+        help="连通优先，其次优先容错、吞吐量或节省终端",
+    )
+    p_formation.set_defaults(func=cmd_run_formation)
+
     # run experiment
     p_exp = run_sub.add_parser("experiment", help="完整太空实验", add_help=False)
     p_exp.add_argument("--gs", type=int, nargs="+", default=None, help="地面站列表")
@@ -1962,7 +2194,9 @@ def main(argv: list[str] | None = None) -> int:
     if argv is None:
         argv = sys.argv[1:]
 
-    # 无参数或 --help / -h 时显示分类帮助
+    if argv[:2] in (["run", "delivery"], ["run", "formation"]) and set(argv) & {"--help", "-h"}:
+        parser.parse_args(argv)
+        return 0
     if not argv or set(argv) & {"--help", "-h"}:
         _print_categorized_help()
         return 0
@@ -1998,7 +2232,7 @@ def main(argv: list[str] | None = None) -> int:
             print("运行 'fls help' 查看完整列表。")
         elif args.category == "run":
             print(
-                "请指定 run 子命令。可用: simulate, train, experiment, fedleo, validate-algorithms, quick-test, list, export, serve"
+                "请指定 run 子命令。可用: simulate, train, delivery, formation, experiment, fedleo, validate-algorithms, quick-test, list, export, serve"
             )
             print("运行 'fls help' 查看完整列表。")
         elif args.category == "completion":

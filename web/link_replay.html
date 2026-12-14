@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WetLinks 实测链路回放 · SpaceFL</title>
+  <link rel="stylesheet" href="/assets/app.css?v=20261106-training-v3">
+  <link rel="stylesheet" href="/assets/link-replay.css">
+  <script src="/assets/link-replay.js" defer></script>
+</head>
+<body>
+  <header class="replay-header">
+    <a href="/" class="replay-back">← 返回 SpaceFL</a>
+  </header>
+  <main class="replay-main">
+    <header class="replay-intro">
+      <h1>WetLinks 实测链路回放</h1>
+      <p>按原始采样间隔查看欧洲两站的 Starlink 端到端网络测量和同期降雨记录。</p>
+    </header>
+
+    <p id="replay-status" role="status">正在读取公开测量数据…</p>
+    <noscript><p>启用 JavaScript 后可使用轨迹回放。<a href="/api/link-replay/wetlinks">查看数据</a></p></noscript>
+    <div id="replay-content" hidden>
+      <section class="replay-controls" aria-label="回放控制">
+        <div class="replay-controls-row">
+          <label for="replay-site">测量站点</label>
+          <select id="replay-site"></select>
+          <label for="replay-speed">播放速度</label>
+          <select id="replay-speed">
+            <option value="60">60×</option>
+            <option value="240" selected>240×</option>
+            <option value="960">960×</option>
+          </select>
+        </div>
+        <div class="replay-controls-row replay-buttons">
+          <button id="replay-toggle" class="button primary" type="button">播放</button>
+          <button id="replay-prev" class="button secondary" type="button">上一条采样</button>
+          <button id="replay-next" class="button secondary" type="button">下一条采样</button>
+        </div>
+        <label class="replay-time-label" for="replay-seek">
+          <span>回放时间</span>
+          <output id="replay-clock" aria-live="off"></output>
+        </label>
+        <input id="replay-seek" type="range" min="0" step="1" value="0" aria-describedby="replay-window">
+        <p class="replay-context" id="replay-window"></p>
+      </section>
+
+      <section class="replay-observations" aria-labelledby="observations-title">
+        <div class="replay-section-header">
+          <h2 id="observations-title">采样指标</h2>
+          <p id="replay-observation" aria-live="off"></p>
+        </div>
+        <div class="replay-metrics" id="replay-metrics"></div>
+        <p class="replay-context">每个点对应一条实测记录。数值显示截至回放位置的最近记录，原始空值显示为缺测。往返时延和丢包率属于端到端指标，数据集未测量射频干扰或 SINR。</p>
+      </section>
+
+      <section class="replay-provenance" aria-labelledby="source-title">
+        <h2 id="source-title">数据来源与许可</h2>
+        <p id="replay-authors"></p>
+        <p>截取两站同一四小时窗口，保留采样开始时间和五项指标，并按时间排序。页面将吞吐从 bit/s 换算为 Mbps。原作者将时间最接近吞吐测试起点的三条气象记录的雨量取平均。</p>
+        <p class="replay-links">
+          <a id="replay-paper">数据集论文</a>
+          <a id="replay-source">上游仓库</a>
+          <a id="replay-source-csv">本站原始 CSV</a>
+          <a href="/api/link-replay/wetlinks">查看回放 JSON</a>
+          <a id="replay-license">CC BY-SA 4.0</a>
+        </p>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

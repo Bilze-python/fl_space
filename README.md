@@ -96,9 +96,11 @@ result = run_local_cluster(
 profile = result.to_federated_profile()
 ```
 
-Web 控制台的“局部星簇”页面对应 `/api/local-cluster/run`。当前模块是可重复的解析式
-效率基准，不宣称已经完成真实数据训练精度验证；后续可接入现有数据加载器作为独立
-训练回调。
+Web 控制台的“局部星簇”页面对应 `/api/local-cluster/run`。保留默认 81 星基准，
+可选择“4 星 · AsterMind”或调用 `LocalClusterConfig.astermind_reference()`。
+四星预设结合[光终端预算](https://arxiv.org/html/2611.35599v1#S4.SS4)和 Ring600 单向速率上限，
+假设链路等长且已捕获，分别估算逐跳传播与序列化耗时。可导出配置和结果、导入重算。
+上述指标使用解析式联邦学习负载，不能据此推断训练准确率。
 
 **双后端设计：**
 | 后端 | 精度 | 依赖 | 适用场景 |
@@ -157,12 +159,17 @@ python -m fl_space.cli tune dataset femnist
 # 运行 FL 实验 (FedAvg/FedProx/FedBuff)
 python -m fl_space.cli run train --algorithm fedprox --mu 0.05 --rounds 100
 
+# 运行分组交付驱动的同步与缓冲聚合对照
+python -m fl_space.cli run delivery
+
 # 运行 FedLEO 去中心化实验 (自动对比 FedAvg 基线)
 python -m fl_space.cli run fedleo --planes 3 --sats-per-plane 5 --rounds 30
 
 # 三算法对比
 python examples/compare_all_three.py --dataset femnist --sats 50
 ```
+
+[交付驱动实验说明](docs/DELIVERY_DRIVEN_FL.md)
 
 ### 控制面板
 
@@ -183,6 +190,19 @@ python control_panel.py
 | 📚 期刊文献知识库 | 扫描/导入 PDF、Markdown；pypdf 全文解析、分块与 BM25 中文全文检索；单篇 AI 精读；带页码引用的知识库问答 | 顶部导航「文献库」 |
 | 📡 前沿情报雷达 | 主动抓取 arXiv（4 组空间 FL 检索式）+ 太空日报 + SpaceNews + NASA RSS，按研究目标相关度重排，一键归档进文献库 | 「前沿情报」 |
 | ✦ 研究智能体 | 自然语言描述目标 → 结构化实验计划（假设/变量/对照/指标/风险/预计耗时）→ 计划评审 → 后台批量执行 → 带文献引用的结果解读 | 「研究助手」 |
+| 公开链路轨迹回放 | 回放 WetLinks 两站同一时段的实测吞吐、往返时延、丢包和降雨，可按时间或采样点浏览 | 首页「公开链路轨迹回放」 |
+| 编队与拓扑设计 | 联动 2D 相位与 3D 地球，对照几何、AsterMind 光预算和 Clockwork 定速链路，比较终端占用、整圈连通性、桥边与最近距离 | 实验配置 → 星座与链路，或轨道视图 |
+
+[编队与拓扑设计使用说明](docs/FORMATION_TOPOLOGY.md)
+
+打开本地服务的 `/formation#optimizer` 可运行[动态图拓扑优化与故障分析](docs/DYNAMIC_TOPOLOGY_OPTIMIZATION.md)。选择源宿、链路预算与最低容错时间，比较不同部署的整圈连通性、单链路容错、最大流与终端开销。支持将候选方案应用到 2D 和 3D 编队，并导出报告复算。
+
+本地服务的 `/formation#bridge` 提供六星终端争用对照。用相同输入离线重算与核对报告可运行下列命令。
+
+```powershell
+.\venv\Scripts\python.exe -m fl_space.cli run formation --input web/assets/formation-bridge.json -o output/formation-bridge.json
+.\venv\Scripts\python.exe -m fl_space.cli run formation --input output/formation-bridge.json --verify
+```
 
 所有 AI 能力都有**离线兜底**：未配置大模型 API Key 时，规划、分析、精读、问答使用确定性规则引擎，
 界面以「离线规则引擎 / 大模型」徽章如实标注；配置兼容 OpenAI 的 API 后自动切换大模型。

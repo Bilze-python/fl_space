@@ -110,17 +110,37 @@ function setView(name) {
 async function loadLocalClusterDefaults() {
   try {
     const response = await api("/api/local-cluster/default");
-    state.localClusterDefaults = response.config;
+    state.localClusterDefaults = { ...response.config, enabled: true };
+    state.localClusterAsterMind = { ...response.astermind, enabled: true };
     state.localClusterProfiles = response.datasets;
-    applyLocalClusterConfig(response.config);
-    renderClusterTopology({ config: response.config, num_satellites: response.config.num_satellites });
+    applyLocalClusterConfig(state.localClusterDefaults);
+    $("#local-cluster-reset").disabled = false;
+    $("#local-cluster-astermind").disabled = !response.astermind;
+    $("#local-cluster-import").disabled = false;
   } catch (error) {
     toast(`局部星簇默认值读取失败：${error.message}`, "error");
   }
 }
 
+function invalidateLocalCluster() {
+  state.localClusterRevision = (state.localClusterRevision || 0) + 1;
+  state.localClusterResult = null;
+  $("#local-cluster-status").className = "status-badge amber";
+  $("#local-cluster-status").textContent = "待运行";
+  $("#local-cluster-empty").classList.remove("hidden");
+  $("#local-cluster-empty").textContent = "运行局部测试后查看当前参数的链路预算、聚合时延和样本吞吐。";
+  $("#local-cluster-result").classList.add("hidden");
+  $("#local-cluster-export").disabled = true;
+}
+
 function applyLocalClusterConfig(config) {
+  invalidateLocalCluster();
+  state.localClusterConfig = config;
   const link = config.link || {};
+  const selector = $("#cluster-dataset");
+  if (![...selector.options].some(option => option.value === config.dataset)) {
+    selector.add(new Option(config.dataset, config.dataset));
+  }
   const values = {
     "cluster-satellites": config.num_satellites,
     "cluster-radius": config.cluster_radius_km,
@@ -130,6 +150,8 @@ function applyLocalClusterConfig(config) {
     "cluster-dataset": config.dataset,
     "cluster-samples": config.samples_per_satellite,
     "cluster-rounds": config.rounds,
+    "cluster-model-size": config.model_size_mb ?? 1.2,
+    "cluster-flops": config.flops_per_sample ?? 2000000,
     "cluster-aperture": link.aperture_diameter_cm,
     "cluster-distance": link.link_distance_km,
     "cluster-parallel": link.parallel_links,
@@ -141,13 +163,23 @@ function applyLocalClusterConfig(config) {
     const element = $(`#${id}`);
     if (element && value != null) element.value = value;
   });
+  const optical = link.budget_model === "astermind";
+  const citation = document.createElement("a");
+  citation.target = "_blank";
+  citation.rel = "noopener noreferrer";
+  citation.href = optical ? "https://arxiv.org/html/2611.35599v1#S4.SS4" : "https://arxiv.org/abs/2511.19468v2";
+  citation.textContent = optical ? "AsterMind 表 1" : "星簇参考论文";
+  $("#cluster-link-source").replaceChildren(citation, optical
+    ? " · 60 GBaud，按误码率选择调制。四星预设参考图 11 的 600 Gbps 单向上限。采用 SpaceFL 联邦工作负载，逐跳计入传播和序列化。"
+    : " · Friis 功率近似，沿用平均跳数与序列化时间估算。");
   syncClusterDatasetFields();
+  renderClusterTopology({ config, num_satellites: config.num_satellites });
 }
 
 function collectLocalClusterConfig() {
+  const base = state.localClusterConfig;
   const config = {
-    enabled: true,
-    name: "web-local-cluster",
+    ...base,
     num_satellites: Number($("#cluster-satellites").value),
     cluster_radius_km: Number($("#cluster-radius").value),
     altitude_km: Number($("#cluster-altitude").value),
@@ -157,6 +189,7 @@ function collectLocalClusterConfig() {
     samples_per_satellite: Number($("#cluster-samples").value),
     rounds: Number($("#cluster-rounds").value),
     link: {
+      ...base?.link,
       aperture_diameter_cm: Number($("#cluster-aperture").value),
       link_distance_km: Number($("#cluster-distance").value),
       parallel_links: Number($("#cluster-parallel").value),
@@ -165,7 +198,11 @@ function collectLocalClusterConfig() {
       pointing_accuracy_urad: Number($("#cluster-pointing").value),
     },
   };
-  if ($("#cluster-dataset").value.startsWith("imported:")) {
+  if (config.dataset !== base?.dataset) {
+    config.model_size_mb = null;
+    config.flops_per_sample = null;
+  }
+  if (!$("#cluster-model-size").disabled) {
     config.model_size_mb = Number($("#cluster-model-size").value);
     config.flops_per_sample = Number($("#cluster-flops").value);
   }
@@ -173,35 +210,63 @@ function collectLocalClusterConfig() {
 }
 
 function syncClusterDatasetFields() {
-  const imported = $("#cluster-dataset").value.startsWith("imported:");
-  $("#cluster-model-size-field").classList.toggle("hidden", !imported);
-  $("#cluster-flops-field").classList.toggle("hidden", !imported);
-  $("#cluster-model-size").disabled = !imported;
-  $("#cluster-flops").disabled = !imported;
-  $("#cluster-workload-note").classList.toggle("hidden", !imported);
+  const dataset = $("#cluster-dataset").value;
+  const config = state.localClusterConfig;
+  const custom = dataset.startsWith("imported:") || Boolean(state.localClusterProfiles && !Object.hasOwn(state.localClusterProfiles, dataset));
+  const pinned = dataset === config?.dataset && (config.model_size_mb != null || config.flops_per_sample != null);
+  const editable = custom || pinned;
+  $("#cluster-model-size-field").classList.toggle("hidden", !editable);
+  $("#cluster-flops-field").classList.toggle("hidden", !editable);
+  $("#cluster-model-size").disabled = !editable;
+  $("#cluster-flops").disabled = !editable;
+  $("#cluster-workload-note").classList.toggle("hidden", !editable);
+  $("#cluster-workload-note").textContent = pinned
+    ? "已保留导入配置中的模型大小与每样本计算量，可按实际模型调整。"
+    : "请按实际模型填写模型大小与每样本计算量。";
 }
 
 function renderLocalClusterResult(result) {
+  const available = result.link_available;
+  const optical = result.profile.optical;
+  const communication = result.profile.communication;
   state.localClusterResult = result;
   $("#local-cluster-empty").classList.add("hidden");
   $("#local-cluster-result").classList.remove("hidden");
-  $("#local-cluster-status").className = "status-badge green";
-  $("#local-cluster-status").textContent = "已完成";
-  $("#cluster-score").textContent = Number(result.cluster_score).toFixed(1);
+  $("#local-cluster-status").className = available ? "status-badge green" : "status-badge amber";
+  $("#local-cluster-status").textContent = available ? "已完成" : "链路不可用";
+  $("#local-cluster-export").disabled = false;
+  $("#local-cluster-copy-profile").disabled = !result.federated_profile;
+  $("#cluster-score").textContent = available ? Number(result.cluster_score).toFixed(1) : "—";
   $("#cluster-bandwidth").textContent = `${Number(result.effective_bandwidth_gbps).toFixed(2)} Gbps`;
-  $("#cluster-latency").textContent = `${Number(result.per_round_latency_s).toFixed(2)} s`;
+  $("#cluster-latency").textContent = available ? `${Number(result.per_round_latency_s).toPrecision(5)} s` : "无法聚合";
   $("#cluster-throughput").textContent = Number(result.samples_per_second).toFixed(1);
   const rows = [
     ["名义单向带宽", `${Number(result.nominal_bandwidth_gbps).toFixed(2)} Gbps`],
-    ["接收功率", `${Number(result.received_power_mw).toFixed(6)} mW`],
-    ["链路余量", `${Number(result.link_margin_db).toFixed(2)} dB`],
-    ["训练 / 轮", `${Number(result.training_time_per_round_s).toFixed(4)} s`],
-    ["聚合 / 轮", `${Number(result.aggregation_time_per_round_s).toFixed(4)} s`],
-    ["总实验时长", `${Number(result.total_time_s).toFixed(2)} s`],
+    ["单终端接收功率", `${Number(result.received_power_mw).toPrecision(5)} mW`],
+    [optical ? "最低调制信噪比余量" : "链路余量", `${Number(result.link_margin_db).toFixed(2)} dB`],
   ];
+  if (optical) {
+    rows.push(
+      ["每偏振信噪比", `${optical.snr_db.toFixed(2)} dB`],
+      ["调制阶数 / 估计误码率", `${optical.modulation_order || "门限未满足"} / ${optical.ber.toExponential(2)}`],
+      ["每轮往返总跳数", communication.round_trip_hops],
+    );
+    if (optical.collection_capped) rows.push(["短距近似", "收光比例按 100% 封顶"]);
+    if (available) rows.push(
+      ["传播 / 轮", `${(communication.propagation_per_round_s * 1e6).toFixed(3)} μs`],
+      ["序列化 / 轮", `${(communication.serialization_per_round_s * 1e6).toFixed(3)} μs`],
+    );
+  }
+  rows.push(
+    ["训练 / 轮", `${result.training_time_per_round_s.toPrecision(5)} s`],
+    ["聚合 / 轮", available ? `${result.aggregation_time_per_round_s.toPrecision(5)} s` : "无法完成"],
+    ["总实验时长", available ? `${result.total_time_s.toPrecision(5)} s` : "—"],
+  );
   $("#local-cluster-summary").innerHTML = rows.map(([label, value]) => `<tr><th>${label}</th><td>${value}</td></tr>`).join("");
   $("#local-cluster-json").textContent = JSON.stringify(result, null, 2);
-  $("#local-cluster-profile-note").textContent = "profile 只在用户显式传入全局实验时生效";
+  $("#local-cluster-profile-note").textContent = available
+    ? "profile 只在用户显式传入全局实验时生效"
+    : "当前预算下有效速率为零，无法生成全局训练配置。可缩短链路或减小指向误差。";
   renderClusterTopology(result);
 }
 
@@ -210,7 +275,7 @@ function renderClusterTopology(result) {
   if (!canvas || !result) return;
   const config = result.config || {};
   const topology = config.topology || "ring";
-  const total = Number(result.num_satellites || 0);
+  const total = Math.max(0, Math.min(256, Math.trunc(Number(result.num_satellites) || 0)));
   const count = topology === "mesh" ? Math.min(total, 28) : total;
   const ratio = window.devicePixelRatio || 1;
   const width = canvas.clientWidth || 800;
@@ -267,24 +332,58 @@ function renderClusterTopology(result) {
   $("#cluster-node-count").textContent = count === total ? `${total} 颗卫星` : `显示 ${count}/${total} 颗卫星`;
 }
 
-async function runLocalCluster(event) {
-  event.preventDefault();
+async function runLocalCluster(event, importedConfig) {
+  event?.preventDefault();
+  invalidateLocalCluster();
+  const revision = state.localClusterRevision;
   const button = $("#local-cluster-run");
   button.disabled = true;
   $("#local-cluster-status").textContent = "计算中";
   try {
     const result = await api("/api/local-cluster/run", {
       method: "POST",
-      body: JSON.stringify(collectLocalClusterConfig()),
+      body: JSON.stringify(importedConfig || collectLocalClusterConfig()),
     });
+    if (revision !== state.localClusterRevision) return;
+    if (importedConfig) applyLocalClusterConfig(result.config);
     renderLocalClusterResult(result);
-    toast("局部星簇测试完成；结果未写入主训练 Session");
+    if (result.link_available) toast(importedConfig ? "已用导入参数重新计算" : "局部星簇测试完成");
   } catch (error) {
+    if (revision !== state.localClusterRevision) return;
     $("#local-cluster-status").textContent = "失败";
+    $("#local-cluster-empty").textContent = error.message;
     toast(error.message, "error");
   } finally {
     button.disabled = false;
   }
+}
+
+async function importLocalCluster(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  event.target.value = "";
+  try {
+    if (file.size > 1024 * 1024) throw new Error("局部星簇文件上限为 1 MiB");
+    const input = JSON.parse(await file.text());
+    const config = input?.config ?? input;
+    if (!config?.link || !Number.isInteger(config.num_satellites) ||
+      config.num_satellites < 2 || config.num_satellites > 256 || !config.dataset) {
+      throw new Error("请选择包含 2–256 颗卫星的局部星簇配置或完整结果 JSON");
+    }
+    await runLocalCluster(null, config);
+  } catch (error) {
+    toast(`读取配置失败 · ${error.message}`, "error");
+  }
+}
+
+function exportLocalCluster() {
+  if (!state.localClusterResult) return;
+  const file = new Blob([JSON.stringify(state.localClusterResult, null, 2)], { type: "application/json" });
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(file);
+  link.download = "spacefl-local-cluster.json";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
 function studyTaskData() {
@@ -1419,16 +1518,18 @@ function bindEvents() {
   $("#study-reset-button").addEventListener("click", resetStudyTask);
   $("#study-refresh-button").addEventListener("click", loadStudyTask);
   $("#local-cluster-form").addEventListener("submit", runLocalCluster);
+  $("#local-cluster-form").addEventListener("input", event => {
+    if (event.target.type !== "file") invalidateLocalCluster();
+  });
   $("#cluster-dataset").addEventListener("change", syncClusterDatasetFields);
   ["cluster-satellites", "cluster-topology"].forEach(id => $("#" + id).addEventListener("change", () => {
     renderClusterTopology({ config: collectLocalClusterConfig(), num_satellites: Number($("#cluster-satellites").value) });
   }));
-  $("#local-cluster-reset").addEventListener("click", () => {
-    if (state.localClusterDefaults) {
-      applyLocalClusterConfig(state.localClusterDefaults);
-      renderClusterTopology({ config: state.localClusterDefaults, num_satellites: state.localClusterDefaults.num_satellites });
-    }
-  });
+  $("#local-cluster-reset").addEventListener("click", () => applyLocalClusterConfig(state.localClusterDefaults));
+  $("#local-cluster-astermind").addEventListener("click", () => applyLocalClusterConfig(state.localClusterAsterMind));
+  $("#local-cluster-export").addEventListener("click", exportLocalCluster);
+  $("#local-cluster-import").addEventListener("click", () => $("#local-cluster-file").click());
+  $("#local-cluster-file").addEventListener("change", importLocalCluster);
   $("#local-cluster-copy-profile").addEventListener("click", async () => {
     const profile = state.localClusterResult?.federated_profile;
     if (!profile) return;

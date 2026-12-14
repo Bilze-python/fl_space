@@ -1751,6 +1751,9 @@ def create_app(**sim_kwargs: Any) -> FastAPI:
             )
         )
         allowed_mutations = {
+            "/api/formation/analyze",  # 有界快照计算，不写入 Session
+            "/api/formation/period",  # 有界周期计算，不写入 Session
+            "/api/formation/optimize",  # 有限候选集与独立计算预算，不写入 Session
             "/api/research/agent/plan",
             "/api/research/agent/review",
             "/api/research/agent/analyze",
@@ -1995,6 +1998,8 @@ def create_app(**sim_kwargs: Any) -> FastAPI:
     if str(PROJECT_DIR) not in sys.path:
         sys.path.insert(0, str(PROJECT_DIR))
     from fl_space.research.service import ResearchService
+    from web.formation_routes import router as formation_router
+    from web.link_replay_routes import router as link_replay_router
     from web.research_routes import register_research_routes
 
     research_service = ResearchService(
@@ -2692,7 +2697,11 @@ def create_app(**sim_kwargs: Any) -> FastAPI:
         from fl_space.local_cluster import DATASET_PROFILES, LocalClusterConfig
 
         config = LocalClusterConfig.paper_reference()
-        return {"config": config.to_dict(), "datasets": DATASET_PROFILES}
+        return {
+            "config": config.to_dict(),
+            "datasets": DATASET_PROFILES,
+            "astermind": LocalClusterConfig.astermind_reference().to_dict(),
+        }
 
     @app.post("/api/local-cluster/run")
     async def local_cluster_run(payload: dict[str, Any] = Body(default={})) -> dict[str, Any]:
@@ -2705,6 +2714,8 @@ def create_app(**sim_kwargs: Any) -> FastAPI:
         except (TypeError, ValueError) as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
+    app.include_router(formation_router)
+    app.include_router(link_replay_router)
     register_research_routes(app, research_service)
 
     return app

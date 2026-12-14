@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections import deque
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 import hashlib
 import heapq
@@ -160,15 +160,26 @@ class PacketNetwork:
         messages: Sequence[FlowMessage],
         geometry: Mapping[str, Sequence[GeometrySample]],
         until_s: float,
+        *,
+        application_times_s: Sequence[float] = (),
+        on_application_event: Callable[[str, float, str | None], Sequence[FlowMessage]] | None = None,
     ) -> PacketNetworkResult:
         """从 0 开始运行一次；输入轨迹不外推，消息按 created_s 入队。
 
         事件优先级：入队、数据到达、ACK、期限、超时、时隙选择。
         同时到达期限的完整消息有效；同一时间 ACK 先于超时。
+        可选应用回调先接收完整交付，再处理同一时刻的应用时钟。回调只能向
+        初始消息声明过的流提交当前或未来的消息，并与原消息共用队列和链路。
         """
         finite(until_s, "until_s", 0)
         if until_s <= 0 or not messages:
             raise ValueError("需要消息及正仿真时长")
+        if application_times_s and on_application_event is None:
+            raise ValueError("应用时钟需要回调")
+        for time_s in application_times_s:
+            finite(time_s, "application_time_s", 0)
+            if time_s > until_s:
+                raise ValueError("应用时钟超出仿真范围")
         ids = [item.message.message_id for item in messages]
         if len(set(ids)) != len(ids):
             raise ValueError("message_id 必须全局唯一")
@@ -191,12 +202,7 @@ class PacketNetwork:
         queues = {flow: deque() for flow in flows}
         occupied = dict.fromkeys(flows, 0)
         peak = dict.fromkeys(flows, 0)
-        states = {
-            item.message.message_id: _MessageState(
-                item, (item.message.size_bytes + config.packet_bytes - 1) // config.packet_bytes
-            )
-            for item in messages
-        }
+        states: dict[str, _MessageState] = {}
         events = []
         agenda = []
         serial = 0
@@ -228,11 +234,23 @@ class PacketNetwork:
                 occupied[state.owner.flow_id] -= state.owner.message.size_bytes
                 state.released = True
 
-        for item in messages:
-            schedule(item.message.created_s, 0, "enqueue", item)
-            if item.message.deadline_s is not None:
-                schedule(item.message.deadline_s, 3, "expire", item)
-        schedule(0.0, 5, "slot", 0)
+        def submit(items: Sequence[FlowMessage], now_s: float) -> None:
+            for item in items:
+                message = item.message
+                if message.created_s < now_s or message.message_id in states:
+                    raise ValueError("消息时间早于当前时刻或 ID 重复")
+                if endpoints.get(item.flow_id) != (item.sender_id, item.receiver_id):
+                    raise ValueError("应用提交改变了既有流端点")
+                packet_count = (message.size_bytes + config.packet_bytes - 1) // config.packet_bytes
+                states[message.message_id] = _MessageState(item, packet_count)
+                schedule(message.created_s, 0, "enqueue", item)
+                if message.deadline_s is not None:
+                    schedule(message.deadline_s, 3, "expire", item)
+
+        submit(messages, 0.0)
+        for time_s in sorted(set(application_times_s)):
+            schedule(time_s, 5, "application_clock", None)
+        schedule(0.0, 6, "slot", 0)
         while agenda and agenda[0][0] <= until_s:
             time, _, _, kind, payload = heapq.heappop(agenda)
             if kind == "enqueue":
@@ -271,6 +289,11 @@ class PacketNetwork:
                     if state.received_count == state.packet_count:
                         state.arrival_s = time
                         emit("delivered", time, packet.owner, bytes=packet.owner.message.size_bytes)
+                        if on_application_event is not None:
+                            submitted = on_application_event(
+                                "delivered", time, packet.owner.message.message_id
+                            )
+                            submit(submitted, time)
                 else:
                     emit("duplicate_received", time, packet.owner, packet=packet.index)
                 ack_start = max(time, ack_free_s)
@@ -306,6 +329,9 @@ class PacketNetwork:
                     state.sender_status = "retry_exhausted"
                     release(state)
                     emit("retry_exhausted", time, packet.owner)
+            elif kind == "application_clock":
+                assert on_application_event is not None
+                submit(on_application_event("clock", time, None), time)
             else:
                 slot_index = payload
                 end = min((slot_index + 1) * config.slot_s, until_s)
@@ -462,7 +488,7 @@ class PacketNetwork:
                                 (packet, packet.attempts),
                             )
                 if end < until_s:
-                    schedule((slot_index + 1) * config.slot_s, 5, "slot", slot_index + 1)
+                    schedule((slot_index + 1) * config.slot_s, 6, "slot", slot_index + 1)
 
         output = {}
         per_flow_bytes = dict.fromkeys(flows, 0)
