@@ -153,6 +153,7 @@ def search_deployments(
     terminals_per_satellite: int,
     score: Callable[[Topology], Metrics],
     ceiling: float,
+    on_feasible: Callable[[Topology, Metrics], None] | None = None,
 ) -> tuple[Front, dict[str, Any]]:
     """至少存在正时长的全网连通。图不连通或低于冗余约束的方案不参与排名。"""
     edges = tuple(sorted(weights))
@@ -210,6 +211,8 @@ def search_deployments(
             and metrics["redundant_fraction"] >= settings.min_redundancy
         ):
             search["feasible"] += 1
+            if on_feasible:
+                on_feasible(links, metrics)
             _record(front, links, metrics, original)
 
     if exact:

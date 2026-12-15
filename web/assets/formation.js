@@ -85,6 +85,17 @@
     },
   });
 
+  const joint = window.SpaceFLFormationJoint.create({
+    getPlan: () => plan, fetchJSON, downloadJSON,
+    loadExample: () => importPlan(null, true),
+    applyPlan(next) {
+      periodAnalysis.clear();
+      replacePlan(next);
+      periodAnalysis.replay();
+      get("formation-editor-title").scrollIntoView({ block: "start" });
+    },
+  });
+
   function updateExportButton() {
     exportButton.disabled = !report || periodAnalysis.busy;
   }
@@ -398,6 +409,7 @@
 
   function syncControls() {
     optimizer.sync();
+    joint.sync();
     const sat = selectedSat();
     const satelliteOptions = plan.satellites.map(({ id }) => [id, satLabel(id)]);
     const previousA = Number(edgeA.value);
@@ -870,7 +882,9 @@
       }
       const savedHash = archive.reproducibility?.config_sha256;
       const hash = validated.reproducibility?.config_sha256;
-      if (useBridgeExample) {
+      if (archive.joint_version) {
+        setStatus("已导入联合报告的原编队。完整复算请使用 run joint --input 报告路径 --verify。");
+      } else if (useBridgeExample) {
         setStatus("六星对照 · 当前方案移除了 S1–S2。可在整圈轨道分析中对比两组结果。");
       } else if (savedHash && hash && savedHash !== hash) {
         setStatus("已按文件中的方案重新计算，配置指纹与存档不同。", "warning");
@@ -898,10 +912,12 @@
       get("formation-workspace").hidden = false;
       get("formation-reset").disabled = false;
       get("formation-optimizer-jump").disabled = false;
+      get("joint-jump").disabled = false;
       importButton.disabled = false;
       reset();
       if (location.hash === "#bridge") await importPlan(null, true);
       if (location.hash === "#optimizer") await optimizer.demo();
+      if (location.hash === "#joint") await joint.demo();
     } catch (error) {
       setStatus("示例读取失败 · " + error.message, "error");
     }

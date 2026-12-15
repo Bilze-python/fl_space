@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, replace
 from itertools import combinations
 import math
@@ -15,7 +16,7 @@ from .flow import graph_state, graph_with_failures
 from .models import FormationPlan, _number
 from .network import Edge, LinkSchedule
 from .profiles import experiment_record
-from .search import Topology, choose_front, search_deployments
+from .search import Front, Metrics, Topology, choose_front, search_deployments
 
 OPTIMIZATION_VERSION = "topology-1.0"
 MAX_DEPLOYED_LINKS = 64
@@ -73,8 +74,10 @@ class _OrbitEvaluator:
 
     def __init__(self, plan: FormationPlan, settings: TopologySettings):
         self.settings = settings
+        self.original = plan.links
         self.nodes = tuple(sorted(sat.id for sat in plan.satellites))
         orbits = _satellite_orbits(plan, CelestialBody.earth())
+        self.orbits = orbits
         self.duration = next(iter(orbits.values())).period_min * 60
         pool = (
             tuple(combinations(self.nodes, 2)) if settings.candidate_scope == "all" else plan.links
@@ -90,6 +93,24 @@ class _OrbitEvaluator:
                     total += (stop - start) * rate
             if total > 0:
                 self.weights[edge] = total
+
+    def search(
+        self,
+        on_feasible: Callable[[Topology, Metrics], None] | None = None,
+    ) -> tuple[Front, dict[str, Any]]:
+        """允许联合实验收集所有已评估可行解，避免只重放前沿代表而漏掉低时延路径。"""
+        hardware = self.schedule.config
+        return search_deployments(
+            nodes=self.nodes,
+            original=self.original,
+            weights=self.weights,
+            events=self.schedule.edge_events,
+            settings=self.settings,
+            terminals_per_satellite=hardware.terminals_per_satellite,
+            score=self.evaluate,
+            ceiling=_ratio(self.duration - hardware.acquisition_s, self.duration),
+            on_feasible=on_feasible,
+        )
 
     def evaluate(self, links: Topology, *, detail: bool = False) -> dict[str, Any]:
         """按事件积分。移除故障边后允许重路由，终端保持原计划，不用冷备链路。"""
@@ -201,18 +222,7 @@ def optimize_formation(
         raise ValueError("优化需要终端和链路参数，请先选择 AsterMind 或 Clockwork")
     config = TopologySettings.from_dict({} if settings is None else settings, plan)
     evaluator = _OrbitEvaluator(plan, config)
-    # 同一颗星的所有端口在冷启动完成前都不可能传输。
-    ceiling = _ratio(evaluator.duration - plan.communication.acquisition_s, evaluator.duration)
-    front, search = search_deployments(
-        nodes=evaluator.nodes,
-        original=plan.links,
-        weights=evaluator.weights,
-        events=evaluator.schedule.edge_events,
-        settings=config,
-        terminals_per_satellite=plan.communication.terminals_per_satellite,
-        score=evaluator.evaluate,
-        ceiling=ceiling,
-    )
+    front, search = evaluator.search()
     representatives = choose_front(front, config.objective)
     baseline = evaluator.evaluate(plan.links, detail=True)
     results = [

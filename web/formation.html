@@ -10,6 +10,7 @@
   <script src="/assets/formation-3d.js" defer></script>
   <script src="/assets/formation-period.js" defer></script>
   <script src="/assets/formation-optimizer.js" defer></script>
+  <script src="/assets/formation-joint.js" defer></script>
   <script src="/assets/formation.js" defer></script>
 </head>
 <body class="formation-page">
@@ -25,6 +26,7 @@
       </div>
       <div class="formation-actions">
         <button class="button secondary" id="formation-optimizer-jump" disabled>动态图优化 ↓</button>
+        <button class="button secondary" id="joint-jump" disabled>编队联合优化 ↓</button>
         <button class="button secondary" id="formation-reset" disabled>恢复示例</button>
         <button class="button secondary" id="formation-import" disabled>导入方案</button>
         <input id="formation-file" type="file" accept=".json,application/json" hidden>
@@ -188,6 +190,76 @@
                 <tbody id="formation-optimizer-failures"></tbody>
               </table>
             </div>
+          </div>
+        </section>
+
+        <section class="formation-card formation-joint" id="formation-joint" aria-labelledby="joint-title">
+          <div class="formation-card-heading">
+            <div>
+              <h2 id="joint-title" tabindex="-1">编队与拓扑联合优化</h2>
+              <p>同时调整卫星初相位、轨道面升交点赤经（RAAN）和链路。比较限期送达的业务量。</p>
+            </div>
+            <button class="formation-text-button" id="joint-demo">载入六星实验</button>
+          </div>
+          <p id="joint-intro" class="formation-profile-note">选择 AsterMind 或 Clockwork 通信模型，或直接载入六星实验。网页支持 2 至 6 星。</p>
+          <form id="joint-form" hidden>
+            <div class="formation-fields joint-fields">
+              <label>调相卫星<select id="joint-sat" required></select></label>
+              <label>调整轨道面<select id="joint-plane" required></select></label>
+              <label>角度步长（°）<input id="joint-step" type="number" min="0.01" max="90" step="any" value="5" required></label>
+              <label>最小间距（km）<input id="joint-separation" type="number" min="0" max="20000" step="any" value="1" required></label>
+              <label>汇聚星<select id="joint-target" required></select></label>
+              <label>每条载荷（MB）<input id="joint-size" type="number" min="0.000001" max="1000000" step="0.000001" value="8" required></label>
+              <label>接收期限（ms）<input id="joint-deadline" type="number" min="0.001" max="600000" step="any" value="30" required></label>
+              <label>最低容错时间（%）<input id="joint-min" type="number" min="0" max="100" step="any" value="90" required></label>
+            </div>
+            <div class="joint-actions">
+              <button type="submit" id="joint-run" class="button primary">搜索 9 组编队</button>
+              <button type="button" class="formation-text-button" id="joint-export" hidden>导出联合报告</button>
+              <button type="button" class="formation-text-button" id="joint-restore" hidden>恢复原编队</button>
+            </div>
+          </form>
+          <p id="joint-status" role="status"></p>
+          <div id="joint-results" hidden>
+            <div class="joint-layout">
+              <div>
+                <h3>最差单边故障下的按时送达率</h3>
+                <p class="formation-profile-note">行表示相位偏移，列表示 RAAN 偏移。选中单元格查看详情。</p>
+                <div id="joint-matrix"></div>
+              </div>
+              <div class="joint-selection">
+                <h3 id="joint-label"></h3>
+                <p id="joint-detail"></p>
+                <p id="joint-links"></p>
+                <button id="joint-apply" class="button secondary">应用推荐方案并重算</button>
+              </div>
+            </div>
+            <div class="formation-table-scroll">
+              <table class="formation-link-table">
+                <caption>各方案按时送达的消息数</caption>
+                <thead><tr><th>方案</th><th>正常</th><th>最差单边故障</th><th>留出 · 正常</th><th>留出 · 最差故障</th></tr></thead>
+                <tbody id="joint-comparison"></tbody>
+              </table>
+            </div>
+            <p id="joint-note" class="formation-profile-note"></p>
+            <details class="formation-explanation" id="joint-pointing" hidden>
+              <summary id="joint-pointing-label">光终端指向误差测试</summary>
+              <p>固定仅改链路和联合推荐两种部署，按每档绝对误差重新计算整圈建链与留出业务。各档均为压力测试假设，未使用在轨抖动数据。结果不参与选优。</p>
+              <div class="formation-table-scroll">
+                <table class="formation-link-table">
+                  <caption>两种部署的整圈容错时间占比，以及联合推荐在留出时刻的送达数</caption>
+                  <thead><tr><th>误差 (μrad)</th><th>仅链路</th><th>联合</th><th>正常</th><th>最差故障</th><th>联合约束</th></tr></thead>
+                  <tbody id="joint-pointing-rows"></tbody>
+                </table>
+              </div>
+              <p>星号表示本次搜索采用的误差。若原轨道下没有可行部署，仅链路一列显示为「—」。</p>
+            </details>
+            <details class="formation-explanation">
+              <summary>如何解读交付对照</summary>
+              <p>每批由所有非汇聚星同时发送，采用已知窗口内的多跳整消息预约。双向共用一条链路，每跳收到最后一比特才释放，中继处理 1 ms。最差故障按每个方案逐条移除一条边重算，最差的边可能不同。</p>
+              <p>搜索使用第 5、1405、2805、4205 秒。留出时刻均顺延 700 秒，只验证结果。优先最大化最差故障交付量，然后比较正常交付量和平均时延。固定轨道未通过最低容错要求时仍展示原方案作参照。</p>
+              <p>全星对选边，上限为卫星数量与不同星对数中的较小值。网络对照以编号最小的非汇聚星为源星。仅评估编队初始设计，未计算变轨代价。网页不运行训练。</p>
+            </details>
           </div>
         </section>
 

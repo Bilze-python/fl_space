@@ -19,6 +19,7 @@ def test_formation_entry_analyzes_without_changing_training_session(monkeypatch,
             assert client.get("/formation", follow_redirects=False).status_code == 302
             assert client.post("/api/formation/analyze", json={}).status_code == 401
             assert client.post("/api/formation/optimize", json={}).status_code == 401
+            assert client.post("/api/formation/joint", json={}).status_code == 401
             login = client.post(
                 "/login",
                 data={"username": "formation-test", "password": "formation-test-password"},
@@ -35,7 +36,28 @@ def test_formation_entry_analyzes_without_changing_training_session(monkeypatch,
         assert client.get("/assets/formation-3d.js").status_code == 200
         assert client.get("/assets/formation-period.js").status_code == 200
         assert client.get("/assets/formation-optimizer.js").status_code == 200
+        assert client.get("/assets/formation-joint.js").status_code == 200
         demo = client.get("/assets/formation-bridge.json").json()
+        request = {
+            "plan": demo["plan"],
+            "grid": {"phase_satellite": 6, "raan_plane": 2},
+            "settings": {"min_redundancy": 0.9},
+            "workload": {"validation_times_s": [705, 2105, 3505, 4905]},
+        }
+        joint = client.post("/api/formation/joint", json=request)
+        assert joint.status_code == 200
+        selected = joint.json()["cases"]["joint_service"]
+        assert selected["validation"]["delivered_bytes"] == 160_000_000
+        assert not selected["pointing_control"]["rows"][3]["meets_network_constraint"]
+        assert (
+            client.post("/api/formation/analyze", json=selected["plan"]).json()["graph"][
+                "active_links"
+            ]
+            == 6
+        )
+        assert client.post("/api/formation/joint", json={**request, "fl": {}}).status_code == 422
+        request["grid"]["phase_offsets_deg"] = [-2, -1, 0, 1, 2]
+        assert client.post("/api/formation/joint", json=request).status_code == 422
         response = client.post("/api/formation/optimize", json={"plan": demo["plan"]})
         assert response.status_code == 200
         assert response.json()["recommendation"]["metrics"]["redundant_fraction"] > 0.99

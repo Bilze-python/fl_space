@@ -17,6 +17,7 @@ from fl_space.formation import (
     analyze_formation_period,
     communication_profiles,
     optimize_formation,
+    run_joint_config,
 )
 
 WEB_DIR = Path(__file__).resolve().parent
@@ -81,12 +82,16 @@ async def formation_period(
     )
 
 
-def _run_optimization(data: dict[str, Any]) -> dict[str, Any]:
-    if data.keys() - {"plan", "settings"} or not isinstance(data.get("settings", {}), dict):
+def _run_optimization(data: dict[str, Any], joint: bool = False) -> dict[str, Any]:
+    if not joint and (
+        data.keys() - {"plan", "settings"} or not isinstance(data.get("settings", {}), dict)
+    ):
         raise HTTPException(422, "请提交 plan 与可选的 settings 配置对象")
     if not _optimization_lock.acquire(blocking=False):
         raise HTTPException(429, "正在计算其他优化实验，请稍后重试")
     try:
+        if joint:
+            return run_joint_config(data, interactive=True)
         return optimize_formation(FormationPlan.from_dict(data.get("plan")), data.get("settings"))
     except ValueError as error:
         raise HTTPException(422, str(error)) from error
@@ -98,3 +103,9 @@ def _run_optimization(data: dict[str, Any]) -> dict[str, Any]:
 async def formation_optimize(request: Request) -> dict[str, Any]:
     """在固定轨道与硬件条件下优化一圈内的链路部署，独立于训练会话。"""
     return await run_in_threadpool(_run_optimization, await _read_object(request))
+
+
+@router.post("/api/formation/joint")
+async def formation_joint(request: Request) -> dict[str, Any]:
+    """只运行受限的业务回放，不读取文件、不启动训练、不修改 Session。"""
+    return await run_in_threadpool(_run_optimization, await _read_object(request), True)

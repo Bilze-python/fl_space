@@ -112,6 +112,22 @@ def _optical_budget(
     )
 
 
+def physical_rate(
+    start: Vector, end: Vector, range_m: float, rate_cap_gbps: float, waveforms: Waveforms
+) -> float | None:
+    """单星对在终端分配前的物理速率（Gb/s）。位置在同一地心坐标系下，单位米。"""
+    distance_m = math.dist(start, end)
+    if (
+        distance_m < COINCIDENCE_TOLERANCE_M
+        or not within_distance(distance_m, range_m)
+        or not line_of_sight(start, end)
+    ):
+        return None
+    if waveforms:
+        return _optical_budget(waveforms, distance_m, rate_cap_gbps)["rate_gbps"]
+    return rate_cap_gbps
+
+
 @lru_cache(maxsize=4096)
 def _half_orbit(
     first: Coefficients,
@@ -132,16 +148,7 @@ def _half_orbit(
     for left, right in zip(boundaries, boundaries[1:]):
         angle = (left + right) / 2
         start, end = _position(first, angle), _position(second, angle)
-        distance_m = math.dist(start, end)
-        rate = None
-        if (
-            distance_m >= COINCIDENCE_TOLERANCE_M
-            and within_distance(distance_m, range_m)
-            and line_of_sight(start, end)
-        ):
-            rate = rate_cap_gbps
-            if waveforms:
-                rate = _optical_budget(waveforms, distance_m, rate_cap_gbps)["rate_gbps"]
+        rate = physical_rate(start, end, range_m, rate_cap_gbps, waveforms)
         if not windows or windows[-1][1] != rate:
             windows.append((left, rate))
     return tuple(windows)

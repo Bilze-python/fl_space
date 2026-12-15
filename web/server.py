@@ -1754,6 +1754,7 @@ def create_app(**sim_kwargs: Any) -> FastAPI:
             "/api/formation/analyze",  # 有界快照计算，不写入 Session
             "/api/formation/period",  # 有界周期计算，不写入 Session
             "/api/formation/optimize",  # 有限候选集与独立计算预算，不写入 Session
+            "/api/formation/joint",  # 仅允许有界编队与限期业务计算
             "/api/research/agent/plan",
             "/api/research/agent/review",
             "/api/research/agent/analyze",

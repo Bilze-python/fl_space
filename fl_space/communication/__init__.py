@@ -16,6 +16,7 @@ from .models import (
     RFConfig,
     TransferResult,
 )
+from .observations import assess_wetlinks
 from .optical import OpticalTerminal
 from .packet_network import FlowMessage, PacketNetwork, PacketNetworkConfig, PacketNetworkResult
 from .rf_channel import evaluate_link
@@ -38,6 +39,7 @@ __all__ = [
     "PacketScheduler",
     "RFConfig",
     "TransferResult",
+    "assess_wetlinks",
     "evaluate_link",
     "interference_from_link",
     "line_of_sight",

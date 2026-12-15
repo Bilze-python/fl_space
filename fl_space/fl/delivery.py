@@ -2,15 +2,29 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Protocol
 
-from fl_space.communication import FlowMessage, GeometrySample, Message, PacketNetwork
+from fl_space.communication import FlowMessage, GeometrySample, Message, PacketNetworkResult
 from fl_space.communication.models import Serializable, finite
 from fl_space.fl.core import ClientUpdate, Evaluator, LocalTrainer
 from fl_space.fl.fedavg import SyncWeightedAggregator
 from fl_space.fl.fedbuff import BufferAggregator
+
+
+class DeliveryNetwork(Protocol):
+    """网络只回调完整交付与批次时钟。相同时刻先处理交付。"""
+
+    def run(
+        self,
+        messages: Sequence[FlowMessage],
+        geometry: Mapping[str, Sequence[GeometrySample]],
+        until_s: float,
+        *,
+        application_times_s: Sequence[float],
+        on_application_event: Callable[[str, float, str | None], Sequence[FlowMessage]],
+    ) -> PacketNetworkResult: ...
 
 
 @dataclass(frozen=True)
@@ -41,11 +55,13 @@ def train_with_delivery(
     test_loader: Any,
     trainer: LocalTrainer,
     evaluator: Evaluator,
-    network: PacketNetwork,
+    network: DeliveryNetwork,
     geometry: Mapping[str, Sequence[GeometrySample]],
     config: DeliveryConfig,
     *,
     compute_s: Mapping[int, float],
+    receiver_id: str = "ground",
+    upload_budget_s: float | None = None,
 ) -> dict[str, Any]:
     """训练与分组网络共用事件时钟，使用理想模型分发和配置的本地训练时长。
 
@@ -54,6 +70,10 @@ def train_with_delivery(
     """
     if not train_loaders or set(train_loaders) != set(compute_s):
         raise ValueError("每个训练客户端须配置计算时间")
+    if upload_budget_s is not None:
+        finite(upload_budget_s, "upload_budget_s", 0)
+        if upload_budget_s == 0 or isinstance(upload_budget_s, bool):
+            raise ValueError("上传预算必须为正秒数")
     for client_id, seconds in compute_s.items():
         finite(seconds, f"compute_s[{client_id}]", 0)
         if seconds >= config.round_s:
@@ -85,7 +105,7 @@ def train_with_delivery(
     def launch(time_s: float) -> list[FlowMessage]:
         snapshot = weights()
         messages = []
-        deadline = (round_index + 1) * config.round_s
+        batch_end = (round_index + 1) * config.round_s
         for client_id in sorted(train_loaders):
             update = trainer.train(
                 client_id, model, train_loaders[client_id], snapshot, round_index
@@ -100,10 +120,15 @@ def train_with_delivery(
             size_bytes = sum(tensor.numel() * tensor.element_size() for tensor in tensors)
             identity = f"round-{round_index}-client-{client_id}"
             created_s = time_s + compute_s[client_id]
+            deadline = (
+                batch_end
+                if upload_budget_s is None
+                else min(batch_end, created_s + upload_budget_s)
+            )
             flow = f"sat-{client_id}"
             messages.append(
                 FlowMessage(
-                    flow, flow, "ground", Message(identity, size_bytes, created_s, deadline)
+                    flow, flow, receiver_id, Message(identity, size_bytes, created_s, deadline)
                 )
             )
             pending[identity] = update
@@ -197,6 +222,8 @@ def train_with_delivery(
         "config": config.to_dict(),
         "horizon_s": horizon_s,
         "compute_s": dict(compute_s),
+        "receiver_id": receiver_id,
+        "upload_budget_s": upload_budget_s,
         "downlink_model": "ideal_snapshot_at_round_start",
         "payload_model": "raw_tensor_bytes",
         "history": history,

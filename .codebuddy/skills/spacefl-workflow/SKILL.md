@@ -33,6 +33,8 @@ description: 在 SpaceFL 仓库中修改或构建训练、数据集、卫星仿�
 
 ## 直接编码与构建
 
+编队与链路联合实验通过 `/formation#joint`、`POST /api/formation/joint` 或 `python -m fl_space.cli run joint` 运行。`formation/joint.py` 调整离散初始相位和 RAAN，`formation/transport.py` 使用仿真计算出的建链窗口做多跳整消息预约。单边故障期间终端分配不变。可选 `--fl-seeds 17 42 97` 对冻结方案做配对训练。实测接入和合成 SGP4 仅用于独立诊断。参考 `docs/JOINT_EXPERIMENT.md`、`docs/JOINT_REPRODUCTION.md`。维护者如变更参考运行环境或核心源码，先在新目录运行 `scripts/reproduce_joint.py --capture` 并检查差异，再决定是否更新实验基准。太阳能暂只收集资料，见 `docs/SOLAR_POWER_EVIDENCE.md`。
+
 1. 读 `AGENTS.md`、当前实现和 `git status`，确认用户已有改动及目标运行环境。需要改变结构、模型或物理保真度时，先读相应参考文档并写清边界。
 2. 找到完整调用路径，从用户界面或 CLI 到 API、领域逻辑、输出与测试；按现有模块边界实施改动。对于新项目构建，先做一个可运行的纵向流程，再补齐必需的状态、错误处理和可视化。
 3. 数据集改动要核对任务类型、标注格式、训练/测试划分、类别映射、来源和许可。只有符合 `train/类别/图片` 与 `test/类别/图片` 的单标签图像可直接进入现有 `ImageFolder` 训练器；多标签、检测和分割需要相应模型与评价指标。

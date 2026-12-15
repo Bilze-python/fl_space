@@ -195,6 +195,8 @@ python control_panel.py
 
 [编队与拓扑设计使用说明](docs/FORMATION_TOPOLOGY.md)
 
+打开本地服务的 `/formation#joint` 运行[编队与拓扑联合实验](docs/JOINT_EXPERIMENT.md)。在同一组轨道窗口内比较普通业务和单边故障的限期交付。命令行 `python -m fl_space.cli run joint` 可单独运行，添加 `--fl-seeds 17 42 97` 启用配对训练。另见[课题组复现实验单](docs/JOINT_REPRODUCTION.md)和[星载供电资料清单](docs/SOLAR_POWER_EVIDENCE.md)。
+
 打开本地服务的 `/formation#optimizer` 可运行[动态图拓扑优化与故障分析](docs/DYNAMIC_TOPOLOGY_OPTIMIZATION.md)。选择源宿、链路预算与最低容错时间，比较不同部署的整圈连通性、单链路容错、最大流与终端开销。支持将候选方案应用到 2D 和 3D 编队，并导出报告复算。
 
 本地服务的 `/formation#bridge` 提供六星终端争用对照。用相同输入离线重算与核对报告可运行下列命令。

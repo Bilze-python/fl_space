@@ -969,6 +969,115 @@ def _print_optimization_summary(report: dict[str, Any]) -> None:
                 print(f"{action}链路 {edges}{suffix}")
 
 
+def cmd_run_joint(args: argparse.Namespace) -> int:
+    """运行编队、部署、限期交付联合实验，可选择 MNIST 配对验证和接入实测对照。"""
+    from pathlib import Path
+    from tempfile import NamedTemporaryFile
+
+    from fl_space.formation import run_joint_config
+
+    try:
+        source = Path(args.input)
+        saved = json.loads(source.read_text(encoding="utf-8-sig"))
+        if not isinstance(saved, dict):
+            raise ValueError("联合实验输入必须为 JSON 对象")
+        is_report = "joint_version" in saved
+        if args.verify and (
+            not is_report
+            or args.fl_seeds
+            or args.wetlinks
+            or args.sgp4_check
+            or args.order_check
+            or args.output
+        ):
+            raise ValueError("--verify 必须输入联合报告，不能覆盖参数或指定输出")
+        inputs = (
+            {k: saved[k] for k in ("plan", "grid", "workload", "settings")} if is_report else saved
+        )
+        result = run_joint_config(inputs)
+        if args.order_check or (is_report and "priority_control" in saved):
+            from fl_space.formation import audit_priority
+
+            result["priority_control"] = audit_priority(result)
+        if args.sgp4_check or (is_report and "orbit_control" in saved):
+            from fl_space.formation import FormationPlan, compare_propagators
+
+            result["orbit_control"] = {
+                case: compare_propagators(FormationPlan.from_dict(result["cases"][case]["plan"]))
+                for case in ("baseline", "joint_service")
+                if case in result["cases"]
+            }
+        if args.wetlinks or (is_report and "access_control" in saved):
+            from fl_space.communication import assess_wetlinks
+
+            path = Path(__file__).resolve().parents[1] / "deploy/demo_data/wetlinks-replay.json"
+            result["access_control"] = assess_wetlinks(
+                json.loads(path.read_text(encoding="utf-8")), result["workload"]["payload_bytes"]
+            )
+        seeds = args.fl_seeds
+        if seeds is None and is_report and "fl" in saved:
+            seeds = saved["fl"]["seeds"]
+        if seeds is not None:
+            import torch
+
+            from fl_space.fl.joint_trial import run_joint_trial
+
+            previous = torch.get_num_threads()
+            torch.set_num_threads(1)
+            try:
+                result["fl"] = run_joint_trial(
+                    result, seeds, Path(args.data_dir), download=args.download
+                )
+            finally:
+                torch.set_num_threads(previous)
+        encoded = json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False)
+        if args.verify:
+            if not _same_formation_value(saved, json.loads(encoded)):
+                raise ValueError("联合实验复算不一致，请检查输入、依赖、数据及代码版本")
+            print("复算通过，联合实验报告逐项一致")
+            return 0
+        output = Path(args.output or "output/joint.json")
+        if output.resolve() == source.resolve():
+            raise ValueError("输出文件不能覆盖输入")
+        output.parent.mkdir(parents=True, exist_ok=True)
+        with NamedTemporaryFile(dir=output.parent, delete=False, mode="w", encoding="utf-8") as tmp:
+            temp = Path(tmp.name)
+        try:
+            temp.write_text(encoded + "\n", encoding="utf-8")
+            temp.replace(output)
+        finally:
+            temp.unlink(missing_ok=True)
+        search = result["search"]
+        mode = "给定网格内穷举" if search["service_exact"] else "有限候选，未证明全局最优"
+        print(
+            f"{mode}，{search['points']} 个轨道组合，{search['evaluated']} 个部署，"
+            f"{search['feasible']} 个可行，{search['service_evaluated']} 个业务复算"
+        )
+        for label, case in result["cases"].items():
+            service = case["service"]
+            print(
+                f"{label} 按时交付 {service['delivered_bytes']}/{service['offered_bytes']} B，"
+                f"最差单边故障 {service['worst_failure_bytes']} B"
+            )
+        if "joint_service" not in result["cases"]:
+            print("当前搜索范围未得到可行推荐，详见 trials")
+        if "fl" in result:
+            print(f"已核验 {len(result['fl']['runs'])} 组 MNIST 训练的交付和聚合记录")
+        print(f"联合报告已写入 {output}")
+        return 0
+    except (
+        KeyError,
+        TypeError,
+        ValueError,
+        OSError,
+        ImportError,
+        RuntimeError,
+        RecursionError,
+    ) as exc:
+        print(f"联合实验失败，{exc}", file=sys.stderr)
+        return 1
+
+
 def cmd_run_formation(args: argparse.Namespace) -> int:
     """从预设、裸方案或网页导出报告重算编队快照、整圈分析或拓扑优化。"""
     from dataclasses import replace
@@ -1630,6 +1739,7 @@ SpaceFL — 太空联邦学习命令行工具
   fls run train                  运行 FL 训练实验
   fls run delivery               运行交付驱动的 FL 对照实验
   fls run formation              分析编队、优化时变拓扑或复核导出报告
+  fls run joint                  联合优化编队与拓扑，回放多跳交付并可选配对训练
   fls run experiment             运行 SpaceFL 完整太空实验
   fls run fedleo                 运行 FedLEO 去中心化卸载实验
   fls run validate-algorithms    验证 FedAvg/FedProx/FedBuff
@@ -1743,7 +1853,7 @@ $fls_commands = @(
     "sim-hours", "timeslot-min", "altitude", "inclination",
     "config", "clear",
     # run 子命令
-    "simulate", "train", "delivery", "formation", "experiment", "fedleo", "validate-algorithms", "quick-test",
+    "simulate", "train", "delivery", "formation", "joint", "experiment", "fedleo", "validate-algorithms", "quick-test",
     "list", "export", "serve"
 )
 
@@ -2021,6 +2131,20 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_formation.set_defaults(func=cmd_run_formation)
 
+    p_joint = run_sub.add_parser("joint", help="编队与拓扑联合优化和限期业务交付")
+    p_joint.add_argument("--input", default="experiments/joint-six.json", help="联合输入或报告")
+    p_joint.add_argument("--output", "-o", help="输出报告，默认 output/joint.json")
+    p_joint.add_argument("--verify", action="store_true", help="按存档逐项复算")
+    p_joint.add_argument("--fl-seeds", type=int, nargs="+", help="可选，按种子运行配对 MNIST 训练")
+    p_joint.add_argument("--data-dir", default="data")
+    p_joint.add_argument("--download", action="store_true", help="缺少 MNIST 时允许下载")
+    p_joint.add_argument("--wetlinks", action="store_true", help="附加独立的实测接入对照")
+    p_joint.add_argument(
+        "--sgp4-check", action="store_true", help="对照合成 SGP4 平根数的星对距离与速率"
+    )
+    p_joint.add_argument("--order-check", action="store_true", help="枚举同时到达的业务优先顺序")
+    p_joint.set_defaults(func=cmd_run_joint)
+
     # run experiment
     p_exp = run_sub.add_parser("experiment", help="完整太空实验", add_help=False)
     p_exp.add_argument("--gs", type=int, nargs="+", default=None, help="地面站列表")
@@ -2194,7 +2318,10 @@ def main(argv: list[str] | None = None) -> int:
     if argv is None:
         argv = sys.argv[1:]
 
-    if argv[:2] in (["run", "delivery"], ["run", "formation"]) and set(argv) & {"--help", "-h"}:
+    if argv[:2] in (["run", "delivery"], ["run", "formation"], ["run", "joint"]) and set(argv) & {
+        "--help",
+        "-h",
+    }:
         parser.parse_args(argv)
         return 0
     if not argv or set(argv) & {"--help", "-h"}:
@@ -2232,7 +2359,7 @@ def main(argv: list[str] | None = None) -> int:
             print("运行 'fls help' 查看完整列表。")
         elif args.category == "run":
             print(
-                "请指定 run 子命令。可用: simulate, train, delivery, formation, experiment, fedleo, validate-algorithms, quick-test, list, export, serve"
+                "请指定 run 子命令。可用: simulate, train, delivery, formation, joint, experiment, fedleo, validate-algorithms, quick-test, list, export, serve"
             )
             print("运行 'fls help' 查看完整列表。")
         elif args.category == "completion":
